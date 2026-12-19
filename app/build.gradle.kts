@@ -226,7 +226,14 @@ android {
 
     buildTypes {
         debug {
-            signingConfig = signingConfigs.getByName("release")
+            // Upstream signs debug builds with the release key when one is present, but a CI
+            // checkout has no nuviotv.jks (it is gitignored): fall back to the debug key.
+            val releaseStoreFile = releaseStoreFilePath?.let(::file) ?: file("../nuviotv.jks")
+            signingConfig = if (releaseStoreFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             isDebuggable = parseBooleanProperty(providers.gradleProperty("debuggable").orNull)
             isMinifyEnabled = false
 
