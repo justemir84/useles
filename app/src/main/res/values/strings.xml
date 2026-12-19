@@ -2094,6 +2094,8 @@
     <string name="audio_delay_label">Audio Delay</string>
     <string name="audio_dub_section">Dubbing</string>
     <string name="audio_dub_sources_title">Sources for this title</string>
+    <string name="audio_dub_sources_all">All</string>
+    <string name="audio_dub_source_other">Other</string>
     <string name="audio_dub_url_placeholder">Dubbing audio URL</string>
     <string name="audio_dub_inspect">Inspect</string>
     <string name="audio_dub_loading">Inspecting source…</string>

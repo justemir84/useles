@@ -6,6 +6,7 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -767,17 +768,55 @@ private fun AudioControlsContent(
             )
 
             if (dubSources.isNotEmpty()) {
+                val otherLabel = stringResource(R.string.audio_dub_source_other)
+                val groups = dubSources
+                    .groupBy { it.addonName?.takeIf { name -> name.isNotBlank() } ?: otherLabel }
+                    .toList()
+                var selectedGroup by rememberSaveable(dubSources) { mutableStateOf<String?>(null) }
+                val visibleSources = dubSources.withIndex().filter { (_, source) ->
+                    selectedGroup == null ||
+                        (source.addonName?.takeIf { it.isNotBlank() } ?: otherLabel) == selectedGroup
+                }
+
                 Text(
                     text = stringResource(R.string.audio_dub_sources_title),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.7f)
                 )
-                dubSources.take(MAX_DUB_SOURCES_SHOWN).forEachIndexed { index, source ->
+                if (groups.size > 1) {
+                    // Same shape as the stream screen's source tabs: one chip per plugin or
+                    // addon, plus "All", so a long list is narrowed before it is scrolled.
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                    ) {
+                        DubGroupChip(
+                            label = stringResource(R.string.audio_dub_sources_all),
+                            isSelected = selectedGroup == null,
+                            onClick = { selectedGroup = null },
+                            focusRequester = dubFieldFocusRequester
+                        )
+                        groups.forEach { (name, _) ->
+                            DubGroupChip(
+                                label = name,
+                                isSelected = selectedGroup == name,
+                                onClick = { selectedGroup = name },
+                                focusRequester = null
+                            )
+                        }
+                    }
+                }
+                visibleSources.forEachIndexed { visibleIndex, (sourceIndex, source) ->
                     DubSourceCard(
                         source = source,
-                        onClick = { onInspectDubSource(index) },
-                        // Entry point from the controls above; the rest follow by focus order.
-                        focusRequester = if (index == 0) dubFieldFocusRequester else null
+                        onClick = { onInspectDubSource(sourceIndex) },
+                        focusRequester = if (groups.size <= 1 && visibleIndex == 0) {
+                            dubFieldFocusRequester
+                        } else {
+                            null
+                        }
                     )
                 }
             } else {
@@ -986,8 +1025,48 @@ private fun DubSourceCard(
     }
 }
 
-/** Caps the handed-over streams drawn in the menu; the rest stay reachable by URL. */
-private const val MAX_DUB_SOURCES_SHOWN = 12
+/** One source filter chip above the dubbing stream list, like the stream screen's tabs. */
+@Composable
+private fun DubGroupChip(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    focusRequester: FocusRequester?
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.then(
+            if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier
+        ),
+        colors = CardDefaults.colors(
+            containerColor = if (isSelected) NuvioTheme.colors.Secondary else Color.Transparent,
+            focusedContainerColor = if (isSelected) {
+                NuvioTheme.colors.Secondary
+            } else {
+                NuvioTheme.colors.Secondary.copy(alpha = 0.3f)
+            }
+        ),
+        shape = CardDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md)),
+        border = CardDefaults.border(
+            border = Border(
+                border = BorderStroke(NuvioTheme.spacing.xxs, Color.White.copy(alpha = 0.18f)),
+                shape = RoundedCornerShape(NuvioTheme.radii.md)
+            ),
+            focusedBorder = Border(
+                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                shape = RoundedCornerShape(NuvioTheme.radii.md)
+            )
+        ),
+        scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = if (isSelected) NuvioTheme.colors.OnSecondary else Color.White,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+        )
+    }
+}
 
 @Composable
 private fun AdjustmentSection(

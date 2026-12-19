@@ -36,13 +36,21 @@ jobs:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           NUVIO_SUPABASE_URL: ${{ secrets.NUVIO_SUPABASE_URL }}
           NUVIO_SUPABASE_ANON_KEY: ${{ secrets.NUVIO_SUPABASE_ANON_KEY }}
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+          TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          MDBLIST_CLIENT_ID: ${{ secrets.MDBLIST_CLIENT_ID }}
         run: |
           # The plugin runtime hands TMDB_API_KEY to JS scrapers; without it they fall back
-          # to keys embedded in the scraper itself. The Supabase pair powers account login.
+          # to keys embedded in the scraper itself. The rest power account and tracking.
           : > local.properties
           for pair in "TMDB_API_KEY=$TMDB_API_KEY" \
                       "NUVIO_SUPABASE_URL=$NUVIO_SUPABASE_URL" \
-                      "NUVIO_SUPABASE_ANON_KEY=$NUVIO_SUPABASE_ANON_KEY"; do
+                      "NUVIO_SUPABASE_ANON_KEY=$NUVIO_SUPABASE_ANON_KEY" \
+                      "TRAKT_CLIENT_ID=$TRAKT_CLIENT_ID" \
+                      "TRAKT_CLIENT_SECRET=$TRAKT_CLIENT_SECRET" \
+                      "SIMKL_CLIENT_ID=$SIMKL_CLIENT_ID" \
+                      "MDBLIST_CLIENT_ID=$MDBLIST_CLIENT_ID"; do
             name="${pair%%=*}"
             value="${pair#*=}"
             if [ -n "$value" ]; then

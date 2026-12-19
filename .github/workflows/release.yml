@@ -40,6 +40,10 @@ jobs:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           NUVIO_SUPABASE_URL: ${{ secrets.NUVIO_SUPABASE_URL }}
           NUVIO_SUPABASE_ANON_KEY: ${{ secrets.NUVIO_SUPABASE_ANON_KEY }}
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+          TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          MDBLIST_CLIENT_ID: ${{ secrets.MDBLIST_CLIENT_ID }}
         run: |
           keystore_path="$RUNNER_TEMP/nuviotv.jks"
           printf '%s' "$NUVIO_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keystore_path"
@@ -52,6 +56,10 @@ jobs:
             if [ -n "$TMDB_API_KEY" ]; then echo "TMDB_API_KEY=$TMDB_API_KEY"; fi
             if [ -n "$NUVIO_SUPABASE_URL" ]; then echo "NUVIO_SUPABASE_URL=$NUVIO_SUPABASE_URL"; fi
             if [ -n "$NUVIO_SUPABASE_ANON_KEY" ]; then echo "NUVIO_SUPABASE_ANON_KEY=$NUVIO_SUPABASE_ANON_KEY"; fi
+            if [ -n "$TRAKT_CLIENT_ID" ]; then echo "TRAKT_CLIENT_ID=$TRAKT_CLIENT_ID"; fi
+            if [ -n "$TRAKT_CLIENT_SECRET" ]; then echo "TRAKT_CLIENT_SECRET=$TRAKT_CLIENT_SECRET"; fi
+            if [ -n "$SIMKL_CLIENT_ID" ]; then echo "SIMKL_CLIENT_ID=$SIMKL_CLIENT_ID"; fi
+            if [ -n "$MDBLIST_CLIENT_ID" ]; then echo "MDBLIST_CLIENT_ID=$MDBLIST_CLIENT_ID"; fi
           } > local.properties
 
       - name: Fetch Usenet native prebuilts
