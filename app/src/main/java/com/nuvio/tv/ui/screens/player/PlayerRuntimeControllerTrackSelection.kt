@@ -475,7 +475,11 @@ internal fun PlayerRuntimeController.toSubtitleConfiguration(subtitle: Subtitle)
  * M0 dubbing test entry: attaches [url] as an extra audio track on the MPV engine and selects it.
  * The MPV engine is the only one that can play a second audio source alongside the video for now.
  */
-internal fun PlayerRuntimeController.addExternalAudio(url: String) {
+internal fun PlayerRuntimeController.addExternalAudio(
+    url: String,
+    title: String? = null,
+    language: String? = null,
+) {
     val trimmedUrl = url.trim()
     if (trimmedUrl.isEmpty()) return
     if (!isUsingMpvEngine()) {
@@ -484,12 +488,42 @@ internal fun PlayerRuntimeController.addExternalAudio(url: String) {
     }
     val view = mpvView ?: return
     val wasPlaying = isPlaybackCurrentlyPlaying()
-    val added = view.addAndSelectExternalAudio(trimmedUrl, title = "Dublaj", language = "tr")
+    val added = view.addAndSelectExternalAudio(
+        trimmedUrl,
+        title = title ?: "Dublaj",
+        language = language ?: "tr",
+    )
     Log.d(PlayerRuntimeController.TAG, "External audio add url=$trimmedUrl success=$added")
     if (added) {
         updateMpvAvailableTracks()
         keepMpvPlayingIfNeeded(wasPlaying)
+        _uiState.update { it.copy(dubRenditions = emptyList()) }
     }
+}
+
+/**
+ * Reads [url] and fills the audio menu with the audio tracks it offers (HLS renditions such as
+ * the original and the Turkish dub), so the user picks one instead of having to extract it.
+ */
+internal fun PlayerRuntimeController.inspectDubbingUrl(
+    url: String,
+    headers: Map<String, String> = emptyMap(),
+) {
+    val trimmedUrl = url.trim()
+    if (trimmedUrl.isEmpty()) return
+    _uiState.update { it.copy(isDubInspectLoading = true, dubRenditions = emptyList()) }
+    scope.launch {
+        val renditions = DubbingAudioSource.inspect(trimmedUrl, headers).getOrDefault(emptyList())
+        _uiState.update {
+            it.copy(isDubInspectLoading = false, dubRenditions = renditions)
+        }
+    }
+}
+
+/** Inspects the audio tracks of one handed-over stream, picked by its index in [PlayerUiState.dubSources]. */
+internal fun PlayerRuntimeController.inspectDubbingSource(index: Int) {
+    val source = _uiState.value.dubSources.getOrNull(index) ?: return
+    inspectDubbingUrl(source.url, source.headers)
 }
 
 internal fun PlayerRuntimeController.selectAddonSubtitle(subtitle: Subtitle, forceReload: Boolean = false) {

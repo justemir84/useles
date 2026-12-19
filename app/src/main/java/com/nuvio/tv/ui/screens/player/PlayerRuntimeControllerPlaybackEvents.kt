@@ -1852,7 +1852,13 @@ fun PlayerRuntimeController.onEvent(
             }
         }
         is PlayerEvent.OnAddExternalAudio -> {
-            addExternalAudio(event.url)
+            addExternalAudio(event.url, event.title, event.language)
+        }
+        is PlayerEvent.OnInspectDubbingUrl -> {
+            inspectDubbingUrl(event.url)
+        }
+        is PlayerEvent.OnInspectDubbingSource -> {
+            inspectDubbingSource(event.index)
         }
         is PlayerEvent.OnSetAudioDelayMs -> {
             applyAudioDelay(event.delayMs)

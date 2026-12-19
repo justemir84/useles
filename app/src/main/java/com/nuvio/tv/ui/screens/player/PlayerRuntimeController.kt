@@ -250,6 +250,9 @@ class PlayerRuntimeController(
         get() = currentClearKeys != null && currentStreamMimeType == androidx.media3.common.MimeTypes.APPLICATION_M3U8
     internal var streamSubtitles: List<Subtitle> = emptyList()
 
+    // The content's other streams, handed over by the stream screen for the dubbing picker.
+    internal var dubbingSources: List<DubbingSourceHandoff.Source> = emptyList()
+
     init {
         val initialPlaybackRequest = PlayerMediaSourceFactory.normalizePlaybackRequest(
             initialStreamUrl,
@@ -265,6 +268,8 @@ class PlayerRuntimeController(
         currentHeaders = initialPlaybackRequest.headers
         streamSubtitles = StreamSidecarSubtitles.forUrl(initialStreamUrl)
             .ifEmpty { StreamSidecarSubtitles.forUrl(currentStreamUrl) }
+        dubbingSources = DubbingSourceHandoff.forUrl(initialStreamUrl)
+            .ifEmpty { DubbingSourceHandoff.forUrl(currentStreamUrl) }
     }
 
     /** URL opened from the reuse-last-link cache; it is refetched after a playback error even without a token. */
@@ -355,7 +360,8 @@ class PlayerRuntimeController(
             currentSeason = currentSeason,
             currentEpisode = currentEpisode,
             currentVideoId = currentVideoId,
-            currentEpisodeTitle = currentEpisodeTitle
+            currentEpisodeTitle = currentEpisodeTitle,
+            dubSources = dubbingSources
         )
     )
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()

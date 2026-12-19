@@ -41,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -48,6 +49,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
@@ -95,7 +102,12 @@ internal fun AudioSelectionOverlay(
     onCenterMixLevelChange: (Int) -> Unit,
     onNightModeChange: (NightMode) -> Unit,
     onPersistAmplificationChange: (Boolean) -> Unit,
-    onAddExternalAudio: (String) -> Unit,
+    onAddExternalAudio: (DubbingAudioRendition) -> Unit,
+    onInspectDub: (String) -> Unit,
+    dubRenditions: List<DubbingAudioRendition>,
+    isDubInspectLoading: Boolean,
+    dubSources: List<DubbingSourceHandoff.Source>,
+    onInspectDubSource: (Int) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -254,6 +266,11 @@ internal fun AudioSelectionOverlay(
                         dubUrl = dubUrl,
                         onDubUrlChange = { dubUrl = it },
                         onAddExternalAudio = onAddExternalAudio,
+                        onInspectDub = onInspectDub,
+                        onInspectDubSource = onInspectDubSource,
+                        dubRenditions = dubRenditions,
+                        dubSources = dubSources,
+                        isDubInspectLoading = isDubInspectLoading,
                         dubFieldFocusRequester = dubFieldFocusRequester,
                         dubAddFocusRequester = dubAddFocusRequester
                     )
@@ -437,7 +454,12 @@ private fun AudioControlsContent(
     onPersistAmplificationChange: (Boolean) -> Unit,
     dubUrl: String,
     onDubUrlChange: (String) -> Unit,
-    onAddExternalAudio: (String) -> Unit,
+    onAddExternalAudio: (DubbingAudioRendition) -> Unit,
+    onInspectDub: (String) -> Unit,
+    dubRenditions: List<DubbingAudioRendition>,
+    isDubInspectLoading: Boolean,
+    dubSources: List<DubbingSourceHandoff.Source>,
+    onInspectDubSource: (Int) -> Unit,
     dubFieldFocusRequester: FocusRequester,
     dubAddFocusRequester: FocusRequester
 ) {
@@ -457,6 +479,7 @@ private fun AudioControlsContent(
         persistFocusRequester
     }
     val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     val firstDelayFocusRequester = if (canDecreaseDelay) {
         delayMinusFocusRequester
     } else {
@@ -743,6 +766,17 @@ private fun AudioControlsContent(
                 modifier = Modifier.padding(top = NuvioTheme.spacing.xs)
             )
 
+            if (dubSources.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.audio_dub_sources_title),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.7f)
+                )
+                dubSources.take(MAX_DUB_SOURCES_SHOWN).forEachIndexed { index, source ->
+                    DubSourceCard(source = source, onClick = { onInspectDubSource(index) })
+                }
+            }
+
             BasicTextField(
                 value = dubUrl,
                 onValueChange = onDubUrlChange,
@@ -757,6 +791,18 @@ private fun AudioControlsContent(
                     .focusProperties {
                         up = persistFocusRequester
                         down = dubAddFocusRequester
+                    }
+                    // The remote's Enter would otherwise stay in the text field: move to the
+                    // button below instead, so the URL can be submitted without leaving the field.
+                    .onPreviewKeyEvent { event ->
+                        val isSubmitKey = event.key == Key.Enter || event.key == Key.DirectionCenter
+                        if (event.type == KeyEventType.KeyDown && isSubmitKey) {
+                            keyboardController?.hide()
+                            focusManager.moveFocus(FocusDirection.Down)
+                            true
+                        } else {
+                            false
+                        }
                     }
                     .background(
                         Color.White.copy(alpha = 0.08f),
@@ -778,7 +824,7 @@ private fun AudioControlsContent(
             Card(
                 onClick = {
                     val url = dubUrl.trim()
-                    if (url.isNotEmpty()) onAddExternalAudio(url)
+                    if (url.isNotEmpty()) onInspectDub(url)
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -802,15 +848,138 @@ private fun AudioControlsContent(
                 scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
             ) {
                 Text(
-                    text = stringResource(R.string.audio_dub_add),
+                    text = stringResource(R.string.audio_dub_inspect),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                 )
             }
+
+            if (isDubInspectLoading) {
+                Text(
+                    text = stringResource(R.string.audio_dub_loading),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.7f),
+                    modifier = Modifier.padding(top = NuvioTheme.spacing.xs)
+                )
+            }
+
+            if (dubRenditions.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.audio_dub_tracks_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.92f),
+                    modifier = Modifier.padding(top = NuvioTheme.spacing.xs)
+                )
+                dubRenditions.forEach { rendition ->
+                    DubRenditionCard(rendition = rendition, onClick = { onAddExternalAudio(rendition) })
+                }
+            }
         }
     }
 }
+
+/** One audio track found in the dubbing source; tapping it attaches it to playback. */
+@Composable
+private fun DubRenditionCard(
+    rendition: DubbingAudioRendition,
+    onClick: () -> Unit
+) {
+    val languageLabel = rendition.language?.let { languageCodeToName(it) }
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.colors(
+            containerColor = NuvioTheme.colors.Secondary.copy(alpha = 0.18f),
+            focusedContainerColor = NuvioTheme.colors.Secondary
+        ),
+        shape = CardDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md)),
+        border = CardDefaults.border(
+            border = Border(
+                border = BorderStroke(NuvioTheme.spacing.xxs, Color.White.copy(alpha = 0.18f)),
+                shape = RoundedCornerShape(NuvioTheme.radii.md)
+            ),
+            focusedBorder = Border(
+                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                shape = RoundedCornerShape(NuvioTheme.radii.md)
+            )
+        ),
+        scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = rendition.name ?: languageLabel
+                    ?: stringResource(R.string.audio_dub_track_fallback),
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White
+            )
+            if (rendition.isDefault) {
+                Text(
+                    text = stringResource(R.string.audio_dub_default),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.7f)
+                )
+            }
+        }
+    }
+}
+
+/** One handed-over stream the dubbing picker can inspect for its audio tracks. */
+@Composable
+private fun DubSourceCard(
+    source: DubbingSourceHandoff.Source,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.colors(
+            containerColor = Color.Transparent,
+            focusedContainerColor = NuvioTheme.colors.Secondary
+        ),
+        shape = CardDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md)),
+        border = CardDefaults.border(
+            border = Border(
+                border = BorderStroke(NuvioTheme.spacing.xxs, Color.White.copy(alpha = 0.18f)),
+                shape = RoundedCornerShape(NuvioTheme.radii.md)
+            ),
+            focusedBorder = Border(
+                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                shape = RoundedCornerShape(NuvioTheme.radii.md)
+            )
+        ),
+        scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 7.dp)
+        ) {
+            Text(
+                text = source.label,
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.White
+            )
+            val addonName = source.addonName
+            if (!addonName.isNullOrBlank()) {
+                Text(
+                    text = addonName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.72f)
+                )
+            }
+        }
+    }
+}
+
+/** Caps the handed-over streams drawn in the menu; the rest stay reachable by URL. */
+private const val MAX_DUB_SOURCES_SHOWN = 12
 
 @Composable
 private fun AdjustmentSection(

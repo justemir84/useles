@@ -124,6 +124,11 @@ data class PlayerUiState(
     val nightMode: NightMode = NightMode.OFF,
     val isNightModeAvailable: Boolean = false,
     val showAudioOverlay: Boolean = false,
+    /** Audio tracks found in the dubbing source URL, shown in the audio menu. */
+    val dubRenditions: List<DubbingAudioRendition> = emptyList(),
+    /** The content's other streams, offered as dubbing sources in the audio menu. */
+    val dubSources: List<DubbingSourceHandoff.Source> = emptyList(),
+    val isDubInspectLoading: Boolean = false,
     val showSubtitleOverlay: Boolean = false,
     val showSubtitleStylePanel: Boolean = false,
     val subtitleSyncPanel: SubtitleSyncPanelState? = null,
@@ -371,7 +376,9 @@ sealed class PlayerEvent {
     data object OnDismissChaptersPanel : PlayerEvent()
     data class OnSelectChapter(val index: Int) : PlayerEvent()
     data class OnSelectAudioTrack(val index: Int) : PlayerEvent()
-    data class OnAddExternalAudio(val url: String) : PlayerEvent()
+    data class OnAddExternalAudio(val url: String, val title: String? = null, val language: String? = null) : PlayerEvent()
+    data class OnInspectDubbingUrl(val url: String) : PlayerEvent()
+    data class OnInspectDubbingSource(val index: Int) : PlayerEvent()
     data class OnSetAudioDelayMs(val delayMs: Int) : PlayerEvent()
     data class OnSetAudioAmplificationDb(val db: Int) : PlayerEvent()
     data class OnSetPersistAudioAmplification(val enabled: Boolean) : PlayerEvent()

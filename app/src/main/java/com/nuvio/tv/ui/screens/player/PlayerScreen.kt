@@ -2058,7 +2058,20 @@ fun PlayerScreen(
                 viewModel.onEvent(PlayerEvent.OnSetCenterMixLevelDb(it))
             },
             onNightModeChange = { viewModel.onEvent(PlayerEvent.OnSetNightMode(it)) },
-            onAddExternalAudio = { viewModel.onEvent(PlayerEvent.OnAddExternalAudio(it)) },
+            onAddExternalAudio = { rendition ->
+                viewModel.onEvent(
+                    PlayerEvent.OnAddExternalAudio(
+                        url = rendition.url,
+                        title = rendition.name,
+                        language = rendition.language
+                    )
+                )
+            },
+            onInspectDub = { viewModel.onEvent(PlayerEvent.OnInspectDubbingUrl(it)) },
+            onInspectDubSource = { viewModel.onEvent(PlayerEvent.OnInspectDubbingSource(it)) },
+            dubRenditions = uiState.dubRenditions,
+            dubSources = uiState.dubSources,
+            isDubInspectLoading = uiState.isDubInspectLoading,
             onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay) },
             modifier = Modifier
                 .fillMaxSize()

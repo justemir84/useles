@@ -49,6 +49,7 @@ import com.nuvio.tv.domain.repository.WatchProgressRepository
 import com.nuvio.tv.ui.components.SourceChipItem
 import com.nuvio.tv.ui.components.SourceChipStatus
 import com.nuvio.tv.ui.screens.player.AutoPlayResolveAttempt
+import com.nuvio.tv.ui.screens.player.DubbingSourceHandoff
 import com.nuvio.tv.ui.screens.player.SourceFallbackHandoff
 import com.nuvio.tv.ui.screens.player.StreamSidecarSubtitles
 import com.nuvio.tv.ui.screens.player.nextSourceFallbackCandidate
@@ -1562,6 +1563,10 @@ class StreamScreenViewModel @Inject constructor(
                     videoSize = result.videoSize ?: basePlaybackInfo.videoSize
                 )
                 StreamSidecarSubtitles.set(result.url, stream.subtitles)
+                DubbingSourceHandoff.set(
+                    result.url,
+                    _uiState.value.addonStreams.toDubbingSources(excludeUrl = result.url)
+                )
                 // Save resolved URL to cache for reuse last link
                 if (!result.url.isNullOrBlank()) {
                     pendingCacheSaveJob = viewModelScope.launch {
@@ -1934,6 +1939,10 @@ class StreamScreenViewModel @Inject constructor(
             streamType = stream.declaredType
         )
         StreamSidecarSubtitles.set(playbackUrlFor(playbackInfo), stream.subtitles)
+        DubbingSourceHandoff.set(
+            playbackUrlFor(playbackInfo),
+            _uiState.value.addonStreams.toDubbingSources(excludeUrl = playbackInfo.url)
+        )
 
         val url = playbackInfo.url
         if (saveLastLink && !url.isNullOrBlank() && !playbackInfo.isExternal) {
@@ -2563,6 +2572,28 @@ private data class DebridResolveFailure(val message: String, val refreshStreams:
 private fun playbackUrlFor(playbackInfo: StreamPlaybackInfo): String? =
     playbackInfo.url?.takeIf { it.isNotBlank() }
         ?: if (playbackInfo.isTorrent) playbackInfo.infoHash?.let { "torrent://$it" } else null
+
+/**
+ * The other streams of this content, handed to the player so its dubbing picker can offer their
+ * audio tracks. Dubbed ones first, since they are what the picker is for.
+ */
+private fun List<AddonStreams>.toDubbingSources(excludeUrl: String?): List<DubbingSourceHandoff.Source> =
+    flatMap { group -> group.streams }
+        .mapNotNull { stream ->
+            val url = stream.getStreamUrl()?.takeIf { it.isNotBlank() && it != excludeUrl }
+                ?: return@mapNotNull null
+            DubbingSourceHandoff.Source(
+                url = url,
+                label = stream.getDisplayName(),
+                addonName = stream.addonName,
+                headers = stream.behaviorHints?.proxyHeaders?.request.orEmpty(),
+            )
+        }
+        .distinctBy { it.url }
+        .sortedByDescending { source ->
+            val label = "${source.label} ${source.addonName.orEmpty()}".lowercase()
+            if ("dublaj" in label || "dub" in label) 1 else 0
+        }
 
 private fun Stream.isReadyForDebridPreparation(): Boolean =
     getStreamUrl() == null &&

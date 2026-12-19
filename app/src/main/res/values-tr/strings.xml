@@ -2026,8 +2026,13 @@
     <string name="audio_dialog_tab_mix">Karıştırıcı</string>
     <string name="audio_delay_label">Ses Gecikmesi</string>
     <string name="audio_dub_section">Dublaj</string>
+    <string name="audio_dub_sources_title">Bu içeriğin kaynakları</string>
     <string name="audio_dub_url_placeholder">Dublaj ses adresi</string>
-    <string name="audio_dub_add">Dublaj ekle</string>
+    <string name="audio_dub_inspect">İncele</string>
+    <string name="audio_dub_loading">Kaynak inceleniyor…</string>
+    <string name="audio_dub_tracks_title">Ses parçaları</string>
+    <string name="audio_dub_default">Varsayılan</string>
+    <string name="audio_dub_track_fallback">Ses</string>
     <string name="audio_delay_range">Aralık: %1$.2fs ile %2$.2fs arası</string>
     <string name="audio_mix_label">Yükseltme (PCM)</string>
     <string name="audio_mix_value_db">%1$d dB</string>
