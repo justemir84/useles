@@ -31,6 +31,16 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Prepare local properties
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          # The plugin runtime hands TMDB_API_KEY to JS scrapers; without it they fall back
+          # to keys embedded in the scraper itself.
+          if [ -n "$TMDB_API_KEY" ]; then
+            printf 'TMDB_API_KEY=%s\n' "$TMDB_API_KEY" > local.properties
+          fi
+
       - name: Fetch Usenet native prebuilts
         run: python3 native/usenet/scripts/fetch_prebuilts.py
 
