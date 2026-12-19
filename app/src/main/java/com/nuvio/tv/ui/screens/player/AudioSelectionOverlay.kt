@@ -773,10 +773,14 @@ private fun AudioControlsContent(
                     color = Color.White.copy(alpha = 0.7f)
                 )
                 dubSources.take(MAX_DUB_SOURCES_SHOWN).forEachIndexed { index, source ->
-                    DubSourceCard(source = source, onClick = { onInspectDubSource(index) })
+                    DubSourceCard(
+                        source = source,
+                        onClick = { onInspectDubSource(index) },
+                        // Entry point from the controls above; the rest follow by focus order.
+                        focusRequester = if (index == 0) dubFieldFocusRequester else null
+                    )
                 }
-            }
-
+            } else {
             BasicTextField(
                 value = dubUrl,
                 onValueChange = onDubUrlChange,
@@ -853,6 +857,7 @@ private fun AudioControlsContent(
                     color = Color.White,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                 )
+            }
             }
 
             if (isDubInspectLoading) {
@@ -934,11 +939,14 @@ private fun DubRenditionCard(
 @Composable
 private fun DubSourceCard(
     source: DubbingSourceHandoff.Source,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    focusRequester: FocusRequester? = null
 ) {
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
         colors = CardDefaults.colors(
             containerColor = Color.Transparent,
             focusedContainerColor = NuvioTheme.colors.Secondary
