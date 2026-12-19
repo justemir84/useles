@@ -37,7 +37,21 @@ jobs:
       - name: Build full debug APKs
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleFullDebug --stacktrace
+          set -o pipefail
+          ./gradlew :app:assembleFullDebug --stacktrace 2>&1 | tee build.log
+
+      - name: Report build failure
+        if: failure()
+        run: |
+          {
+            echo '## Build failure'
+            echo '```'
+            grep -A 25 -m 1 'What went wrong' build.log || tail -n 100 build.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          task_line=$(grep -m 1 'Execution failed for task' build.log | tr -d '\r' || true)
+          cause_line=$(grep -m 1 '^> ' build.log | tr -d '\r' || true)
+          echo "::error title=Gradle failure::${task_line:-Build failed} ${cause_line}"
 
       - name: Upload APKs
         uses: actions/upload-artifact@v6
