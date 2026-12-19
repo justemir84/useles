@@ -8,7 +8,7 @@ on:
       - '**.md'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: debug-build-${{ github.ref }}
@@ -70,3 +70,19 @@ jobs:
           path: app/build/outputs/apk/full/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      # Also publish the APKs individually under a fixed "debug" release, because artifacts
+      # can only be downloaded as one zip. The tag is not a version and the release is a
+      # prerelease, so the in-app updater never offers these debug builds.
+      - name: Publish debug build assets
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=debug
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --title "Debug builds" \
+              --notes "Latest debug APKs from main. Not used by the in-app updater." \
+              --prerelease
+          fi
+          gh release upload "$tag" app/build/outputs/apk/full/debug/*.apk --clobber
