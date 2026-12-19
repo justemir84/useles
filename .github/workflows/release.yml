@@ -38,6 +38,8 @@ jobs:
           NUVIO_RELEASE_KEY_PASSWORD: ${{ secrets.NUVIO_RELEASE_KEY_PASSWORD }}
           NUVIO_RELEASE_STORE_PASSWORD: ${{ secrets.NUVIO_RELEASE_STORE_PASSWORD }}
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          NUVIO_SUPABASE_URL: ${{ secrets.NUVIO_SUPABASE_URL }}
+          NUVIO_SUPABASE_ANON_KEY: ${{ secrets.NUVIO_SUPABASE_ANON_KEY }}
         run: |
           keystore_path="$RUNNER_TEMP/nuviotv.jks"
           printf '%s' "$NUVIO_RELEASE_KEYSTORE_BASE64" | base64 --decode > "$keystore_path"
@@ -47,9 +49,9 @@ jobs:
             echo "NUVIO_RELEASE_KEY_ALIAS=$NUVIO_RELEASE_KEY_ALIAS"
             echo "NUVIO_RELEASE_KEY_PASSWORD=$NUVIO_RELEASE_KEY_PASSWORD"
             echo "NUVIO_RELEASE_STORE_PASSWORD=$NUVIO_RELEASE_STORE_PASSWORD"
-            if [ -n "$TMDB_API_KEY" ]; then
-              echo "TMDB_API_KEY=$TMDB_API_KEY"
-            fi
+            if [ -n "$TMDB_API_KEY" ]; then echo "TMDB_API_KEY=$TMDB_API_KEY"; fi
+            if [ -n "$NUVIO_SUPABASE_URL" ]; then echo "NUVIO_SUPABASE_URL=$NUVIO_SUPABASE_URL"; fi
+            if [ -n "$NUVIO_SUPABASE_ANON_KEY" ]; then echo "NUVIO_SUPABASE_ANON_KEY=$NUVIO_SUPABASE_ANON_KEY"; fi
           } > local.properties
 
       - name: Fetch Usenet native prebuilts
