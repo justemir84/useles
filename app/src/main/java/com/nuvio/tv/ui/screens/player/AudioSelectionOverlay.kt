@@ -6,15 +6,18 @@ import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -561,6 +564,7 @@ private fun AudioControlsContent(
     }
 
     // Scrolls when the controls are taller than the overlay; focus brings the focused control into view.
+    val delayBarFocusRequester = remember { FocusRequester() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -583,7 +587,18 @@ private fun AudioControlsContent(
             minusLeftFocusRequester = leftFocusRequester,
             plusLeftFocusRequester = delayPlusLeftFocusRequester,
             upFocusRequester = null,
-            downFocusRequester = firstAmpFocusRequester,
+            downFocusRequester = delayBarFocusRequester,
+            sliderContent = {
+                DelayBar(
+                    valueMs = currentDelayMs,
+                    minMs = AUDIO_DELAY_MIN_MS,
+                    maxMs = AUDIO_DELAY_MAX_MS,
+                    focusRequester = delayBarFocusRequester,
+                    upFocusRequester = delayPlusFocusRequester,
+                    downFocusRequester = firstAmpFocusRequester,
+                    onValueChange = onAudioDelayChange
+                )
+            },
             onDecrease = {
                 val nextDelayMs = currentDelayMs - AUDIO_DELAY_STEP_MS
                 onAudioDelayChange(nextDelayMs)
@@ -1124,6 +1139,64 @@ private fun DubGroupChip(
     }
 }
 
+/** Left/right on the remote slides the delay; the filled part shows the position in the range. */
+@Composable
+private fun DelayBar(
+    valueMs: Int,
+    minMs: Int,
+    maxMs: Int,
+    focusRequester: FocusRequester,
+    upFocusRequester: FocusRequester,
+    downFocusRequester: FocusRequester?,
+    onValueChange: (Int) -> Unit,
+    stepMs: Int = AUDIO_DELAY_STEP_MS
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val fraction = ((valueMs - minMs).toFloat() / (maxMs - minMs)).coerceIn(0f, 1f)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(22.dp)
+            .focusRequester(focusRequester)
+            .focusProperties {
+                up = upFocusRequester
+                downFocusRequester?.let { down = it }
+            }
+            .onFocusChanged { isFocused = it.isFocused }
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionLeft -> {
+                        onValueChange((valueMs - stepMs).coerceIn(minMs, maxMs))
+                        true
+                    }
+                    Key.DirectionRight -> {
+                        onValueChange((valueMs + stepMs).coerceIn(minMs, maxMs))
+                        true
+                    }
+                    else -> false
+                }
+            }
+            .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(percent = 50)),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(fraction)
+                .fillMaxHeight()
+                .background(
+                    if (isFocused) {
+                        NuvioTheme.colors.Secondary
+                    } else {
+                        NuvioTheme.colors.Secondary.copy(alpha = 0.55f)
+                    },
+                    RoundedCornerShape(percent = 50)
+                )
+        )
+    }
+}
+
 @Composable
 private fun AdjustmentSection(
     title: String,
@@ -1140,7 +1213,9 @@ private fun AdjustmentSection(
     onDecrease: () -> Unit,
     onIncrease: () -> Unit,
     onDecreaseHold: ((Int) -> Unit)? = null,
-    onIncreaseHold: ((Int) -> Unit)? = null
+    onIncreaseHold: ((Int) -> Unit)? = null,
+    /** Extra control drawn under the step buttons, e.g. the delay slider. */
+    sliderContent: (@Composable () -> Unit)? = null
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1187,6 +1262,8 @@ private fun AdjustmentSection(
                 onHoldTick = onIncreaseHold
             )
         }
+
+        sliderContent?.invoke()
 
         Text(
             text = helperText,
