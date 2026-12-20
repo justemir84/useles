@@ -157,6 +157,7 @@ private suspend fun PlayerRuntimeController.resolveClipPlaylist(
 private const val CLIP_PLAYLIST_TIMEOUT_MS = 8_000L
 
 private fun PlayerRuntimeController.disposeExoPlayerBeforeRebuild() {
+    stopExoDubbing(restoreMainAudio = false)
     notifyAudioSessionUpdate(false)
     releaseMediaSession()
     stopLibassAddonSubtitle()

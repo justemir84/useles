@@ -2072,6 +2072,10 @@ fun PlayerScreen(
             dubRenditions = uiState.dubRenditions,
             dubSources = uiState.dubSources,
             isDubInspectLoading = uiState.isDubInspectLoading,
+            isExoDubActive = uiState.isExoDubActive,
+            dubOffsetMs = uiState.dubOffsetMs,
+            onSetDubOffsetMs = { viewModel.onEvent(PlayerEvent.OnSetDubOffsetMs(it)) },
+            onStopExternalAudio = { viewModel.onEvent(PlayerEvent.OnStopExternalAudio) },
             onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay) },
             modifier = Modifier
                 .fillMaxSize()

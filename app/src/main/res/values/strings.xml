@@ -2096,6 +2096,8 @@
     <string name="audio_dub_sources_title">Sources for this title</string>
     <string name="audio_dub_sources_all">All</string>
     <string name="audio_dub_source_other">Other</string>
+    <string name="audio_dub_active">Dubbing active · %1$s</string>
+    <string name="audio_dub_remove">Remove</string>
     <string name="audio_dub_url_placeholder">Dubbing audio URL</string>
     <string name="audio_dub_inspect">Inspect</string>
     <string name="audio_dub_loading">Inspecting source…</string>

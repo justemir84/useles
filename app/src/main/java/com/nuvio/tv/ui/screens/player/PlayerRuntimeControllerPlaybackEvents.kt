@@ -1860,6 +1860,12 @@ fun PlayerRuntimeController.onEvent(
         is PlayerEvent.OnInspectDubbingSource -> {
             inspectDubbingSource(event.index)
         }
+        is PlayerEvent.OnSetDubOffsetMs -> {
+            setExoDubOffsetMs(event.offsetMs)
+        }
+        is PlayerEvent.OnStopExternalAudio -> {
+            stopExoDubbing()
+        }
         is PlayerEvent.OnSetAudioDelayMs -> {
             applyAudioDelay(event.delayMs)
         }

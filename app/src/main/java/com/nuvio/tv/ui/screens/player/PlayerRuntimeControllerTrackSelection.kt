@@ -472,8 +472,8 @@ internal fun PlayerRuntimeController.toSubtitleConfiguration(subtitle: Subtitle)
 }
 
 /**
- * M0 dubbing test entry: attaches [url] as an extra audio track on the MPV engine and selects it.
- * The MPV engine is the only one that can play a second audio source alongside the video for now.
+ * Attaches [url] as extra audio on the current playback: an external audio track on libmpv, a
+ * synced sidecar player on ExoPlayer (see [startExoDubbing]).
  */
 internal fun PlayerRuntimeController.addExternalAudio(
     url: String,
@@ -483,7 +483,9 @@ internal fun PlayerRuntimeController.addExternalAudio(
     val trimmedUrl = url.trim()
     if (trimmedUrl.isEmpty()) return
     if (!isUsingMpvEngine()) {
-        Log.w(PlayerRuntimeController.TAG, "External audio is only supported on the MPV engine")
+        startExoDubbing(
+            DubbingAudioRendition(url = trimmedUrl, name = title, language = language, isDefault = false)
+        )
         return
     }
     val view = mpvView ?: return

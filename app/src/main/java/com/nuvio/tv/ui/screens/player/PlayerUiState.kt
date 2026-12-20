@@ -129,6 +129,10 @@ data class PlayerUiState(
     /** The content's other streams, offered as dubbing sources in the audio menu. */
     val dubSources: List<DubbingSourceHandoff.Source> = emptyList(),
     val isDubInspectLoading: Boolean = false,
+    /** A dubbing audio track is playing beside the video on the ExoPlayer engine. */
+    val isExoDubActive: Boolean = false,
+    /** Delay of the dubbing audio against the video; positive means it plays later. */
+    val dubOffsetMs: Int = 0,
     val showSubtitleOverlay: Boolean = false,
     val showSubtitleStylePanel: Boolean = false,
     val subtitleSyncPanel: SubtitleSyncPanelState? = null,
@@ -379,6 +383,8 @@ sealed class PlayerEvent {
     data class OnAddExternalAudio(val url: String, val title: String? = null, val language: String? = null) : PlayerEvent()
     data class OnInspectDubbingUrl(val url: String) : PlayerEvent()
     data class OnInspectDubbingSource(val index: Int) : PlayerEvent()
+    data class OnSetDubOffsetMs(val offsetMs: Int) : PlayerEvent()
+    data object OnStopExternalAudio : PlayerEvent()
     data class OnSetAudioDelayMs(val delayMs: Int) : PlayerEvent()
     data class OnSetAudioAmplificationDb(val db: Int) : PlayerEvent()
     data class OnSetPersistAudioAmplification(val enabled: Boolean) : PlayerEvent()

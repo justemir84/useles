@@ -109,6 +109,10 @@ internal fun AudioSelectionOverlay(
     isDubInspectLoading: Boolean,
     dubSources: List<DubbingSourceHandoff.Source>,
     onInspectDubSource: (Int) -> Unit,
+    isExoDubActive: Boolean,
+    dubOffsetMs: Int,
+    onSetDubOffsetMs: (Int) -> Unit,
+    onStopExternalAudio: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -272,6 +276,10 @@ internal fun AudioSelectionOverlay(
                         dubRenditions = dubRenditions,
                         dubSources = dubSources,
                         isDubInspectLoading = isDubInspectLoading,
+                        isExoDubActive = isExoDubActive,
+                        dubOffsetMs = dubOffsetMs,
+                        onSetDubOffsetMs = onSetDubOffsetMs,
+                        onStopExternalAudio = onStopExternalAudio,
                         dubFieldFocusRequester = dubFieldFocusRequester,
                         dubAddFocusRequester = dubAddFocusRequester
                     )
@@ -461,6 +469,10 @@ private fun AudioControlsContent(
     isDubInspectLoading: Boolean,
     dubSources: List<DubbingSourceHandoff.Source>,
     onInspectDubSource: (Int) -> Unit,
+    isExoDubActive: Boolean,
+    dubOffsetMs: Int,
+    onSetDubOffsetMs: (Int) -> Unit,
+    onStopExternalAudio: () -> Unit,
     dubFieldFocusRequester: FocusRequester,
     dubAddFocusRequester: FocusRequester
 ) {
@@ -783,6 +795,50 @@ private fun AudioControlsContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.7f)
                 )
+                if (isExoDubActive) {
+                    Text(
+                        text = stringResource(R.string.audio_dub_active, formatAudioDelay(dubOffsetMs)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.92f)
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                    ) {
+                        DubGroupChip(
+                            label = "-500 ms",
+                            isSelected = false,
+                            onClick = { onSetDubOffsetMs(dubOffsetMs - 500) },
+                            focusRequester = null
+                        )
+                        DubGroupChip(
+                            label = "-100 ms",
+                            isSelected = false,
+                            onClick = { onSetDubOffsetMs(dubOffsetMs - 100) },
+                            focusRequester = null
+                        )
+                        DubGroupChip(
+                            label = "+100 ms",
+                            isSelected = false,
+                            onClick = { onSetDubOffsetMs(dubOffsetMs + 100) },
+                            focusRequester = null
+                        )
+                        DubGroupChip(
+                            label = "+500 ms",
+                            isSelected = false,
+                            onClick = { onSetDubOffsetMs(dubOffsetMs + 500) },
+                            focusRequester = null
+                        )
+                        DubGroupChip(
+                            label = stringResource(R.string.audio_dub_remove),
+                            isSelected = false,
+                            onClick = onStopExternalAudio,
+                            focusRequester = null
+                        )
+                    }
+                }
                 if (groups.size > 1) {
                     // Same shape as the stream screen's source tabs: one chip per plugin or
                     // addon, plus "All", so a long list is narrowed before it is scrolled.

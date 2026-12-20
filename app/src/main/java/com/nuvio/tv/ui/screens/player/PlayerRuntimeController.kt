@@ -454,6 +454,11 @@ class PlayerRuntimeController(
     internal var _exoPlayer: ExoPlayer? = null
     val exoPlayer: ExoPlayer?
         get() = _exoPlayer
+    // External dubbing audio on the ExoPlayer engine: a second audio-only player in sync.
+    internal var dubExoPlayer: ExoPlayer? = null
+    internal var dubSyncJob: Job? = null
+    internal var dubOffsetMs: Int = 0
+    internal var dubWasMainVolume: Float = 1f
     @Volatile var videoAspectRatio: Float = 0f
     @Volatile var exoPlayerView: androidx.media3.ui.PlayerView? = null
     internal var _loadControl: DefaultLoadControl? = null
