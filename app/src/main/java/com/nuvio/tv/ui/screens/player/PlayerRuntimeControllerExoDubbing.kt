@@ -2,6 +2,8 @@ package com.nuvio.tv.ui.screens.player
 
 import android.util.Log
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import kotlin.math.abs
 import kotlinx.coroutines.delay
@@ -10,11 +12,15 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** How often the dub player's position is compared with the video's. */
-private const val DUB_SYNC_INTERVAL_MS = 1_000L
-/** Drift above this re-seeks the dub player. Below it, playback continues untouched. */
+private const val DUB_SYNC_INTERVAL_MS = 500L
+/** Drift above this re-seeks the dub player. Below it, the speed nudge corrects it. */
 private const val DUB_HARD_RESYNC_MS = 250L
+/** Drift above this starts nudging the dub's playback speed instead of cutting its audio. */
+private const val DUB_SOFT_RESYNC_MS = 80L
 /** A jump of the video position larger than this is a seek and re-seeks the dub at once. */
 private const val DUB_SEEK_DETECTION_MS = 2_000L
+/** The speed nudge stays within this fraction of normal speed so pitch stays acceptable. */
+private const val DUB_MAX_SPEED_ADJUST = 0.05
 
 /**
  * Plays [rendition] on a second, audio-only ExoPlayer kept in sync with the main one and mutes
@@ -70,15 +76,30 @@ private fun PlayerRuntimeController.syncExoDub(
     val mainPositionMs = main.currentPosition
     val mainSeeked = abs(mainPositionMs - lastMainPositionMs) > DUB_SEEK_DETECTION_MS
     val targetMs = (mainPositionMs - dubOffsetMs).coerceAtLeast(0L)
-    if (mainSeeked || abs(dub.currentPosition - targetMs) > DUB_HARD_RESYNC_MS) {
-        dub.seekTo(targetMs)
+    if (!main.isPlaying || main.playbackState != Player.STATE_READY) {
+        // Paused or buffering: hold the dub where it is. Seeking here would rewind it and
+        // replay the last seconds every tick, which sounds like a stutter loop.
+        if (dub.isPlaying) dub.pause()
+        dub.playbackParameters = PlaybackParameters.DEFAULT
+        return
     }
-    val shouldPlay = main.isPlaying
-    if (shouldPlay && !dub.isPlaying) {
-        dub.play()
-    } else if (!shouldPlay && dub.isPlaying) {
-        dub.pause()
+    val driftMs = dub.currentPosition - targetMs
+    when {
+        mainSeeked || abs(driftMs) > DUB_HARD_RESYNC_MS -> {
+            dub.seekTo(targetMs)
+            dub.playbackParameters = PlaybackParameters.DEFAULT
+        }
+        abs(driftMs) > DUB_SOFT_RESYNC_MS -> {
+            // Nudge the dub's clock instead of cutting its audio: slower when ahead, faster
+            // when behind, never more than DUB_MAX_SPEED_ADJUST.
+            val speed = (1.0 - driftMs / 1_000.0 * DUB_MAX_SPEED_ADJUST)
+                .coerceIn(1.0 - DUB_MAX_SPEED_ADJUST, 1.0 + DUB_MAX_SPEED_ADJUST)
+                .toFloat()
+            dub.playbackParameters = PlaybackParameters(speed)
+        }
+        else -> dub.playbackParameters = PlaybackParameters.DEFAULT
     }
+    if (!dub.isPlaying) dub.play()
 }
 
 /** Removes the dubbing audio and, unless the main player is going away, restores its volume. */
