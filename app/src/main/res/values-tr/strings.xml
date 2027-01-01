@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Nuvio useles</string>
+    <string name="app_name">Nuvio Titanium</string>
     <string name="tv_channel_continue_watching">İzlemeye Devam Et</string>
     <string name="type_movie">Film</string>
     <string name="type_movies">Filmler</string>
@@ -3477,7 +3477,6 @@
 
     <!-- Supporters / contributors / sponsors errors -->
     <string name="contributor_role_translator">Çevirmen</string>
-    <string name="contributor_role_maintainer">Geliştirici</string>
     <string name="supporters_error_load">Destekleyenler yüklenemedi.</string>
     <string name="contributors_error_load">Katkıda bulunanlar yüklenemedi.</string>
     <string name="sponsors_error_load">Sponsorlar yüklenemedi.</string>

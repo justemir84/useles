@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Nuvio</string>
+    <string name="app_name">Nuvio Titanium</string>
     <string name="tv_channel_continue_watching">Nézés folytatása</string>
     <string name="type_movie">Film</string>
     <string name="type_movies">Filmek</string>
@@ -3273,7 +3273,6 @@
 
     <!-- Contributor role badges -->
     <string name="contributor_role_translator">Fordító</string>
-    <string name="contributor_role_maintainer">Karbantartó</string>
 
     <!-- Network / safe API errors -->
     <string name="network_error_empty_response_body">Üres választörzs (body)</string>

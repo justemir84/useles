@@ -82,7 +82,14 @@ jobs:
             echo "Release $tag already exists. Bump versionName and versionCode first." >&2
             exit 1
           fi
+          # Beta versions publish as GitHub prereleases so the stable channel
+          # (which reads /releases/latest) never sees them; beta channel users
+          # still get them, and a later stable release replaces them for everyone.
+          channel_args=(--latest)
+          case "$version" in
+            *-*) channel_args=(--prerelease) ;;
+          esac
           gh release create "$tag" app/build/outputs/apk/full/release/*.apk \
-            --title "$version" \
-            --notes "Release $version" \
-            --latest
+            --title "$tag" \
+            --notes "$tag" \
+            "${channel_args[@]}"
