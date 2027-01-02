@@ -8,6 +8,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.nuvio.tv.R
 import kotlin.math.abs
+import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -270,6 +271,15 @@ internal fun PlayerRuntimeController.setDubOffsetMs(offsetMs: Int) {
         mpvDubOffsetMs = clamped
         _uiState.update { it.copy(dubOffsetMs = clamped) }
         applyEffectiveAudioDelay()
+    }
+    // Persist manual adjustments too, so the same content+source restores this offset.
+    val rendition = dubRendition
+    if (rendition != null) {
+        val mainPos = _exoPlayer?.currentPosition ?: currentPlaybackPositionMs() ?: 0L
+        val shiftToSave = DubAutoSyncMath.shiftForUiOffset(mainPos, dubScale, clamped)
+        scope.launch {
+            DubSyncStore.save(context, dubStoreKey(rendition), shiftToSave.roundToLong(), dubScale.toFloat())
+        }
     }
 }
 

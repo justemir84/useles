@@ -2037,12 +2037,16 @@
     <string name="titanium_play_mode_sub">Önerilen: Akış. Anında başlar ve TV kutularında en kararlı şekilde çalışır. İndirerek, ses dosyasını cihaza indirir; seek daha kararlı olur ancak alan kaplar ve önce inmesi beklenir.</string>
     <string name="titanium_play_download">İndirerek</string>
     <string name="titanium_play_stream">Akış</string>
+    <string name="titanium_cache_label">Dublaj önbelleği</string>
+    <string name="titanium_cache_subtitle">İndirilen dublaj sesi: %1$s. 1 GB üstünde en eski dosyalar otomatik silinir. Temizlemek, sonraki kullanımda yeniden indirilmesini sağlar.</string>
+    <string name="titanium_cache_clear">Temizle</string>
     <string name="audio_dub_section">Dublaj</string>
     <string name="audio_dub_sources_title">Bu içeriğin kaynakları</string>
     <string name="audio_dub_sources_all">Tümü</string>
     <string name="audio_dub_source_other">Diğer</string>
     <string name="audio_dub_active">Dublaj aktif · %1$s</string>
     <string name="audio_dub_remove">Kaldır</string>
+    <string name="audio_dub_reload">Yenile</string>
     <string name="audio_dub_searching_sources">Kaynaklar aranıyor…</string>
     <string name="audio_dub_no_sources">Bu başlık için bu pluginden kaynak gelmedi.</string>
     <string name="audio_dub_attached">Dublaj eklendi: %1$s</string>

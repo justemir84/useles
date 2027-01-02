@@ -273,13 +273,15 @@ class PlayerRuntimeController(
         dubbingSources = DubbingSourceHandoff.forUrl(initialStreamUrl)
             .ifEmpty { DubbingSourceHandoff.forUrl(currentStreamUrl) }
         scope.launch {
-            val names = runCatching { pluginManager.enabledScrapers.first().map { it.name } }
-                .getOrDefault(emptyList())
-            if (names.isNotEmpty()) {
+            val repoNames = runCatching {
+                pluginManager.repositories.first().filter { it.enabled }.map { it.name }
+            }.getOrDefault(emptyList())
+            if (repoNames.isNotEmpty()) {
                 _uiState.update {
                     it.copy(
-                        dubPluginNames = (names + dubbingSources.mapNotNull { source -> source.addonName })
-                            .distinct()
+                        dubPluginNames = (repoNames + dubbingSources.map { source -> source.groupName })
+                            .filter { name -> name.isNotBlank() }
+                            .distinctBy { name -> name.lowercase() }
                     )
                 }
             }

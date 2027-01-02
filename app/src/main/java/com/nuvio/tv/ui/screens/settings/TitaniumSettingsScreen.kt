@@ -20,16 +20,30 @@ import com.nuvio.tv.data.local.DubPlayMode
 import com.nuvio.tv.data.local.DubSyncMode
 import com.nuvio.tv.data.local.PlayerSettings
 import com.nuvio.tv.data.local.PlayerSettingsDataStore
+import com.nuvio.tv.ui.screens.player.DubAudioDownloader
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 @HiltViewModel
 internal class TitaniumSettingsViewModel @Inject constructor(
     private val playerSettingsDataStore: PlayerSettingsDataStore,
+    @ApplicationContext private val appContext: android.content.Context,
 ) : ViewModel() {
     val playerSettings: Flow<PlayerSettings> = playerSettingsDataStore.playerSettings
+
+    private val _dubCacheSizeBytes = MutableStateFlow(0L)
+    val dubCacheSizeBytes: StateFlow<Long> = _dubCacheSizeBytes
+
+    init {
+        refreshDubCacheSize()
+    }
 
     fun setDubSyncMode(mode: DubSyncMode) {
         viewModelScope.launch { playerSettingsDataStore.setDubSyncMode(mode) }
@@ -38,6 +52,26 @@ internal class TitaniumSettingsViewModel @Inject constructor(
     fun setDubPlayMode(mode: DubPlayMode) {
         viewModelScope.launch { playerSettingsDataStore.setDubPlayMode(mode) }
     }
+
+    fun refreshDubCacheSize() {
+        viewModelScope.launch(Dispatchers.IO) {
+            _dubCacheSizeBytes.value = DubAudioDownloader.cacheSizeBytes(appContext)
+        }
+    }
+
+    fun clearDubCache() {
+        viewModelScope.launch(Dispatchers.IO) {
+            DubAudioDownloader.clearCache(appContext)
+            _dubCacheSizeBytes.value = 0L
+        }
+    }
+}
+
+private fun formatDubCacheSize(bytes: Long): String = when {
+    bytes >= 1_000_000_000L -> String.format(Locale.US, "%.1f GB", bytes / 1_000_000_000f)
+    bytes >= 1_000_000L -> String.format(Locale.US, "%.0f MB", bytes / 1_000_000f)
+    bytes >= 1_000L -> String.format(Locale.US, "%.0f KB", bytes / 1_000f)
+    else -> "$bytes B"
 }
 
 @Composable
@@ -46,6 +80,7 @@ internal fun TitaniumSettingsContent(
     initialFocusRequester: FocusRequester? = null,
 ) {
     val settings by viewModel.playerSettings.collectAsStateWithLifecycle(initialValue = PlayerSettings())
+    val dubCacheSizeBytes by viewModel.dubCacheSizeBytes.collectAsStateWithLifecycle(initialValue = 0L)
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -101,6 +136,21 @@ internal fun TitaniumSettingsContent(
                         if (settings.dubPlayMode == DubPlayMode.DOWNLOAD) DubPlayMode.STREAM else DubPlayMode.DOWNLOAD
                     )
                 },
+            )
+
+            SettingsSectionLabel(
+                text = stringResource(R.string.titanium_cache_label),
+                description = stringResource(
+                    R.string.titanium_cache_subtitle,
+                    formatDubCacheSize(dubCacheSizeBytes),
+                ),
+            )
+            SettingsActionRow(
+                title = stringResource(R.string.titanium_cache_clear),
+                subtitle = null,
+                value = formatDubCacheSize(dubCacheSizeBytes),
+                enabled = dubCacheSizeBytes > 0,
+                onClick = { viewModel.clearDubCache() },
             )
         }
     }

@@ -1878,7 +1878,7 @@ fun PlayerRuntimeController.onEvent(
             setDubSyncMode(event.mode)
         }
         is PlayerEvent.OnSearchDubSources -> {
-            searchDubSources()
+            searchDubSources(event.forceRefresh)
         }
         is PlayerEvent.OnSetAudioDelayMs -> {
             applyAudioDelay(event.delayMs)

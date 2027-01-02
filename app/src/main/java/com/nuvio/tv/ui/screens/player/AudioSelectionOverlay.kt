@@ -128,7 +128,7 @@ internal fun AudioSelectionOverlay(
     onSetDubSyncMode: (com.nuvio.tv.data.local.DubSyncMode) -> Unit,
     dubPluginNames: List<String>,
     isDubSourceSearchLoading: Boolean,
-    onSearchDubSources: () -> Unit,
+    onSearchDubSources: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -514,7 +514,7 @@ private fun AudioControlsContent(
     onSetDubSyncMode: (com.nuvio.tv.data.local.DubSyncMode) -> Unit,
     dubPluginNames: List<String>,
     isDubSourceSearchLoading: Boolean,
-    onSearchDubSources: () -> Unit,
+    onSearchDubSources: (Boolean) -> Unit,
     dubFieldFocusRequester: FocusRequester,
     dubAddFocusRequester: FocusRequester
 ) {
@@ -860,10 +860,12 @@ private fun AudioControlsContent(
             if (dubSources.isNotEmpty() || dubPluginNames.isNotEmpty()) {
                 val otherLabel = stringResource(R.string.audio_dub_source_other)
                 fun groupNameOf(source: DubbingSourceHandoff.Source): String =
-                    source.addonName?.takeIf { it.isNotBlank() } ?: otherLabel
-                // Every installed plugin gets a tab, even one that returned no streams yet;
-                // tapping such a tab runs a fresh search for this title (onSearchDubSources).
-                val allGroupNames = (dubPluginNames + dubSources.map { groupNameOf(it) }).distinct()
+                    source.groupName.takeIf { it.isNotBlank() } ?: otherLabel
+                // Every installed plugin repository gets a tab, even one that returned no
+                // streams yet; tapping such a tab runs a fresh search for this title.
+                val allGroupNames = (dubPluginNames + dubSources.map { groupNameOf(it) })
+                    .filter { it.isNotBlank() }
+                    .distinctBy { it.lowercase() }
                 var selectedGroup by rememberSaveable(dubSources, dubPluginNames) {
                     mutableStateOf<String?>(null)
                 }
@@ -996,6 +998,14 @@ private fun AudioControlsContent(
                             onClick = { selectedGroup = null },
                             focusRequester = dubFieldFocusRequester
                         )
+                        DubGroupChip(
+                            label = stringResource(R.string.audio_dub_reload),
+                            isSelected = false,
+                            onClick = {
+                                if (!isDubSourceSearchLoading) onSearchDubSources(true)
+                            },
+                            focusRequester = null
+                        )
                         allGroupNames.forEach { name ->
                             DubGroupChip(
                                 label = name,
@@ -1005,7 +1015,7 @@ private fun AudioControlsContent(
                                     if (dubSources.none { groupNameOf(it) == name } &&
                                         !isDubSourceSearchLoading
                                     ) {
-                                        onSearchDubSources()
+                                        onSearchDubSources(false)
                                     }
                                 },
                                 focusRequester = null
@@ -1153,10 +1163,14 @@ private fun DubRenditionCard(
     onClick: () -> Unit
 ) {
     val languageLabel = rendition.language?.let { languageCodeToName(it) }
-    val primaryTextColor = if (isAttached) NuvioTheme.colors.OnSecondary else Color.White
+    var isFocused by remember { mutableStateOf(false) }
+    val darkText = isAttached || isFocused
+    val primaryTextColor = if (darkText) NuvioTheme.colors.OnSecondary else Color.White
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { isFocused = it.isFocused },
         colors = CardDefaults.colors(
             containerColor = if (isAttached) {
                 NuvioTheme.colors.Secondary
@@ -1197,7 +1211,7 @@ private fun DubRenditionCard(
                     Text(
                         text = qualityLabel,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (isAttached) {
+                        color = if (darkText) {
                             NuvioTheme.colors.OnSecondary.copy(alpha = 0.82f)
                         } else {
                             Color.White.copy(alpha = 0.72f)
@@ -1209,7 +1223,11 @@ private fun DubRenditionCard(
                 Text(
                     text = stringResource(R.string.audio_dub_default),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.7f)
+                    color = if (darkText) {
+                        NuvioTheme.colors.OnSecondary.copy(alpha = 0.82f)
+                    } else {
+                        Color.White.copy(alpha = 0.7f)
+                    }
                 )
             }
         }
@@ -1223,10 +1241,12 @@ private fun DubSourceCard(
     onClick: () -> Unit,
     focusRequester: FocusRequester? = null
 ) {
+    var isFocused by remember { mutableStateOf(false) }
     Card(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
+            .onFocusChanged { isFocused = it.isFocused }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
         colors = CardDefaults.colors(
             containerColor = Color.Transparent,
@@ -1253,14 +1273,18 @@ private fun DubSourceCard(
             Text(
                 text = source.label,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White
+                color = if (isFocused) NuvioTheme.colors.OnSecondary else Color.White
             )
             val addonName = source.addonName
             if (!addonName.isNullOrBlank()) {
                 Text(
                     text = addonName,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.72f)
+                    color = if (isFocused) {
+                        NuvioTheme.colors.OnSecondary.copy(alpha = 0.82f)
+                    } else {
+                        Color.White.copy(alpha = 0.72f)
+                    }
                 )
             }
         }

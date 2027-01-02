@@ -13,6 +13,8 @@ object DubbingSourceHandoff {
         val label: String,
         val addonName: String?,
         val headers: Map<String, String>,
+        /** Stream-screen group this source belongs to (addon or plugin repository name). */
+        val groupName: String = addonName.orEmpty(),
     )
 
     @Volatile

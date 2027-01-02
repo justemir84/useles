@@ -2578,8 +2578,8 @@ private fun playbackUrlFor(playbackInfo: StreamPlaybackInfo): String? =
  * audio tracks. Dubbed ones first, since they are what the picker is for.
  */
 private fun List<AddonStreams>.toDubbingSources(excludeUrl: String?): List<DubbingSourceHandoff.Source> =
-    flatMap { group -> group.streams }
-        .mapNotNull { stream ->
+    flatMap { group -> group.streams.map { stream -> stream to group.addonName } }
+        .mapNotNull { (stream, groupName) ->
             val url = stream.getStreamUrl()?.takeIf { it.isNotBlank() && it != excludeUrl }
                 ?: return@mapNotNull null
             DubbingSourceHandoff.Source(
@@ -2587,6 +2587,7 @@ private fun List<AddonStreams>.toDubbingSources(excludeUrl: String?): List<Dubbi
                 label = stream.getDisplayName(),
                 addonName = stream.addonName,
                 headers = stream.behaviorHints?.proxyHeaders?.request.orEmpty(),
+                groupName = groupName,
             )
         }
         .distinctBy { it.url }

@@ -2108,7 +2108,9 @@ fun PlayerScreen(
             onSetDubSyncMode = { viewModel.onEvent(PlayerEvent.OnSetDubSyncMode(it)) },
             dubPluginNames = uiState.dubPluginNames,
             isDubSourceSearchLoading = uiState.isDubSourceSearchLoading,
-            onSearchDubSources = { viewModel.onEvent(PlayerEvent.OnSearchDubSources) },
+            onSearchDubSources = { forceRefresh ->
+                viewModel.onEvent(PlayerEvent.OnSearchDubSources(forceRefresh))
+            },
             onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay) },
             modifier = Modifier
                 .fillMaxSize()

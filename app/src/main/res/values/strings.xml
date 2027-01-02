@@ -2117,12 +2117,16 @@
     <string name="titanium_play_mode_sub">Recommended: streaming. It starts instantly and is the most stable on TV boxes. Download caches the audio file locally for steadier seeking, but uses storage and waits to finish first.</string>
     <string name="titanium_play_download">Download</string>
     <string name="titanium_play_stream">Streaming</string>
+    <string name="titanium_cache_label">Dubbing cache</string>
+    <string name="titanium_cache_subtitle">Downloaded dubbing audio: %1$s. Past 1 GB the oldest files are removed automatically. Clearing downloads them again next time.</string>
+    <string name="titanium_cache_clear">Clear cache</string>
     <string name="audio_dub_section">Dubbing</string>
     <string name="audio_dub_sources_title">Sources for this title</string>
     <string name="audio_dub_sources_all">All</string>
     <string name="audio_dub_source_other">Other</string>
     <string name="audio_dub_active">Dubbing active · %1$s</string>
     <string name="audio_dub_remove">Remove</string>
+    <string name="audio_dub_reload">Reload</string>
     <string name="audio_dub_searching_sources">Searching sources…</string>
     <string name="audio_dub_no_sources">No sources from this plugin for this title.</string>
     <string name="audio_dub_attached">Dubbing added: %1$s</string>

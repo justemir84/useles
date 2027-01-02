@@ -19,9 +19,45 @@ import okhttp3.Request
  * A cancelled download never becomes the cached file: it writes a `.part` file and renames
  * it into place only when complete.
  */
+/** Hard cap for the downloaded dubbing audio cache; oldest files are evicted beyond it. */
+internal const val DUB_CACHE_LIMIT_BYTES = 1_000_000_000L
+
 internal object DubAudioDownloader {
     private const val TAG = "DubAudioDownloader"
     private const val BUFFER_BYTES = 64 * 1_024
+
+    /** Total bytes currently held in the dubbing audio cache. */
+    fun cacheSizeBytes(context: Context): Long =
+        cacheDir(context).listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+
+    /** Deletes every cached dub file except [keepFile]; returns the freed byte count. */
+    fun clearCache(context: Context, keepFile: File? = null): Long {
+        val keepPath = keepFile?.absolutePath
+        var freed = 0L
+        cacheDir(context).listFiles()?.forEach { file ->
+            if (file.absolutePath != keepPath) {
+                freed += file.length()
+                file.delete()
+            }
+        }
+        return freed
+    }
+
+    /** Evicts oldest cache files until the total is within [DUB_CACHE_LIMIT_BYTES]. */
+    private fun evictOverLimit(context: Context, keepFile: File) {
+        val dir = cacheDir(context)
+        val keepPath = keepFile.absolutePath
+        val files = dir.listFiles()
+            ?.filter { it.isFile && it.absolutePath != keepPath }
+            ?.sortedBy { it.lastModified() }
+            ?: return
+        var total = dir.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+        for (file in files) {
+            if (total <= DUB_CACHE_LIMIT_BYTES) break
+            val length = file.length()
+            if (file.delete()) total -= length
+        }
+    }
 
     /** The finished cache file for [url], or null when nothing usable is cached yet. */
     fun cachedFile(context: Context, url: String): File? {
@@ -50,7 +86,7 @@ internal object DubAudioDownloader {
                 val head = peekHeadText(source)
                 val isPlaylist = head.startsWith("#EXTM3U") ||
                     response.header("Content-Type")?.contains("mpegurl", ignoreCase = true) == true
-                if (isPlaylist) {
+                val downloaded = if (isPlaylist) {
                     // peek() above does not consume the source, so this reads the whole body.
                     val playlistText = source.readUtf8()
                     downloadPlaylist(context, url, playlistText, headers, onProgress)
@@ -72,6 +108,8 @@ internal object DubAudioDownloader {
                     }
                     target
                 }
+                evictOverLimit(context, downloaded)
+                downloaded
             }
         }.onFailure { error ->
             if (error !is CancellationException) {

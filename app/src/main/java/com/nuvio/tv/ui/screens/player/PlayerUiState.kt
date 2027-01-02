@@ -408,7 +408,7 @@ sealed class PlayerEvent {
     data object OnStopExternalAudio : PlayerEvent()
     data object OnDubAutoSync : PlayerEvent()
     data class OnSetDubSyncMode(val mode: DubSyncMode) : PlayerEvent()
-    data object OnSearchDubSources : PlayerEvent()
+    data class OnSearchDubSources(val forceRefresh: Boolean = false) : PlayerEvent()
     data class OnSetAudioDelayMs(val delayMs: Int) : PlayerEvent()
     data class OnSetAudioAmplificationDb(val db: Int) : PlayerEvent()
     data class OnSetPersistAudioAmplification(val enabled: Boolean) : PlayerEvent()

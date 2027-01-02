@@ -257,7 +257,7 @@ private suspend fun PlayerRuntimeController.dubReferenceTrack(): SubtitleSpeechT
  * Triggered from a plugin tab that has no sources yet, so every installed plugin can be
  * consulted without leaving the player.
  */
-internal fun PlayerRuntimeController.searchDubSources() {
+internal fun PlayerRuntimeController.searchDubSources(forceRefresh: Boolean = false) {
     if (dubSourceSearchJob?.isActive == true) return
     val type = navigationArgs.contentType ?: _uiState.value.contentType ?: return
     val videoId = navigationArgs.videoId ?: return
@@ -270,13 +270,13 @@ internal fun PlayerRuntimeController.searchDubSources() {
                     videoId = videoId,
                     season = currentSeason,
                     episode = currentEpisode,
-                    forceRefresh = false,
+                    forceRefresh = forceRefresh,
                     contentId = navigationArgs.contentId,
                 ).first { it !is NetworkResult.Loading }
             }
             val groups = (result as? NetworkResult.Success)?.data.orEmpty()
-            val sources = groups.flatMap { group -> group.streams }
-                .mapNotNull { stream ->
+            val sources = groups.flatMap { group -> group.streams.map { stream -> stream to group.addonName } }
+                .mapNotNull { (stream, groupName) ->
                     val url = stream.getStreamUrl()
                         ?.takeIf { it.isNotBlank() && it != currentStreamUrl }
                         ?: return@mapNotNull null
@@ -285,6 +285,7 @@ internal fun PlayerRuntimeController.searchDubSources() {
                         label = stream.getDisplayName(),
                         addonName = stream.addonName,
                         headers = stream.behaviorHints?.proxyHeaders?.request.orEmpty(),
+                        groupName = groupName,
                     )
                 }
                 .distinctBy { it.url }
@@ -297,7 +298,9 @@ internal fun PlayerRuntimeController.searchDubSources() {
                 state.copy(
                     dubSources = merged,
                     dubPluginNames = (state.dubPluginNames + groups.map { it.addonName } +
-                        merged.mapNotNull { it.addonName }).distinct(),
+                        merged.map { it.groupName })
+                        .filter { it.isNotBlank() }
+                        .distinctBy { it.lowercase() },
                     isDubSourceSearchLoading = false,
                 )
             }
