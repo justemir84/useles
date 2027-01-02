@@ -812,6 +812,29 @@ class NuvioMpvSurfaceView @JvmOverloads constructor(
         return runCatching { mpv.getPropertyString("sid")?.toIntOrNull() }.getOrNull()
     }
 
+    /** The selected audio track id, or null when none is selected. */
+    fun selectedAudioTrackId(): Int? {
+        if (!initialized) return null
+        return runCatching { mpv.getPropertyString("aid")?.toIntOrNull() }.getOrNull()
+    }
+
+    /** Ids of external audio tracks (dubbing sources added with [addAndSelectExternalAudio]). */
+    fun externalAudioTrackIds(): List<Int> {
+        if (!initialized) return emptyList()
+        return runCatching {
+            val count = mpv.getPropertyInt("track-list/count") ?: 0
+            (0 until count).mapNotNull { index ->
+                val type = mpv.getPropertyString("track-list/$index/type")?.lowercase(Locale.US)
+                val external = mpv.getPropertyBoolean("track-list/$index/external") == true
+                if (type == "audio" && external) {
+                    mpv.getPropertyInt("track-list/$index/id")
+                } else {
+                    null
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
     fun applySubtitleLanguagePreferences(preferred: String, secondary: String?) {
         if (!initialized) return
         val languages = listOfNotNull(

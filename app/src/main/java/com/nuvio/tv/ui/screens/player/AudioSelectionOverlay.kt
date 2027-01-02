@@ -116,6 +116,12 @@ internal fun AudioSelectionOverlay(
     dubOffsetMs: Int,
     onSetDubOffsetMs: (Int) -> Unit,
     onStopExternalAudio: () -> Unit,
+    isDubDownloading: Boolean,
+    dubDownloadProgress: Float?,
+    isDubAttached: Boolean,
+    isDubAutoSyncLoading: Boolean,
+    dubAutoSyncMessage: String?,
+    onDubAutoSync: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -283,6 +289,12 @@ internal fun AudioSelectionOverlay(
                         dubOffsetMs = dubOffsetMs,
                         onSetDubOffsetMs = onSetDubOffsetMs,
                         onStopExternalAudio = onStopExternalAudio,
+                        isDubDownloading = isDubDownloading,
+                        dubDownloadProgress = dubDownloadProgress,
+                        isDubAttached = isDubAttached,
+                        isDubAutoSyncLoading = isDubAutoSyncLoading,
+                        dubAutoSyncMessage = dubAutoSyncMessage,
+                        onDubAutoSync = onDubAutoSync,
                         dubFieldFocusRequester = dubFieldFocusRequester,
                         dubAddFocusRequester = dubAddFocusRequester
                     )
@@ -476,6 +488,12 @@ private fun AudioControlsContent(
     dubOffsetMs: Int,
     onSetDubOffsetMs: (Int) -> Unit,
     onStopExternalAudio: () -> Unit,
+    isDubDownloading: Boolean,
+    dubDownloadProgress: Float?,
+    isDubAttached: Boolean,
+    isDubAutoSyncLoading: Boolean,
+    dubAutoSyncMessage: String?,
+    onDubAutoSync: () -> Unit,
     dubFieldFocusRequester: FocusRequester,
     dubAddFocusRequester: FocusRequester
 ) {
@@ -794,6 +812,30 @@ private fun AudioControlsContent(
                 modifier = Modifier.padding(top = NuvioTheme.spacing.xs)
             )
 
+            if (isDubDownloading) {
+                val progressText = dubDownloadProgress?.let { progress ->
+                    stringResource(R.string.audio_dub_downloading_progress, (progress * 100).toInt())
+                } ?: stringResource(R.string.audio_dub_downloading)
+                Text(
+                    text = progressText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.92f)
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .background(Color.White.copy(alpha = 0.15f), RoundedCornerShape(percent = 50))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(dubDownloadProgress ?: 0f)
+                            .fillMaxHeight()
+                            .background(NuvioTheme.colors.Secondary, RoundedCornerShape(percent = 50))
+                    )
+                }
+            }
+
             if (dubSources.isNotEmpty()) {
                 val otherLabel = stringResource(R.string.audio_dub_source_other)
                 val groups = dubSources
@@ -810,12 +852,19 @@ private fun AudioControlsContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.7f)
                 )
-                if (isExoDubActive) {
+                if (isDubAttached) {
                     Text(
                         text = stringResource(R.string.audio_dub_active, formatAudioDelay(dubOffsetMs)),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.92f)
                     )
+                    if (dubAutoSyncMessage != null) {
+                        Text(
+                            text = dubAutoSyncMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.72f)
+                        )
+                    }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
@@ -844,6 +893,18 @@ private fun AudioControlsContent(
                             label = "+500 ms",
                             isSelected = false,
                             onClick = { onSetDubOffsetMs(dubOffsetMs + 500) },
+                            focusRequester = null
+                        )
+                        DubGroupChip(
+                            label = stringResource(
+                                if (isDubAutoSyncLoading) {
+                                    R.string.audio_dub_autosync_running
+                                } else {
+                                    R.string.audio_dub_autosync
+                                }
+                            ),
+                            isSelected = false,
+                            onClick = { if (!isDubAutoSyncLoading) onDubAutoSync() },
                             focusRequester = null
                         )
                         DubGroupChip(
@@ -1028,12 +1089,22 @@ private fun DubRenditionCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = rendition.name ?: languageLabel
-                    ?: stringResource(R.string.audio_dub_track_fallback),
-                style = MaterialTheme.typography.bodySmall,
-                color = Color.White
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = rendition.name ?: languageLabel
+                        ?: stringResource(R.string.audio_dub_track_fallback),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White
+                )
+                val qualityLabel = rendition.qualityLabel
+                if (qualityLabel != null) {
+                    Text(
+                        text = qualityLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.72f)
+                    )
+                }
+            }
             if (rendition.isDefault) {
                 Text(
                     text = stringResource(R.string.audio_dub_default),
@@ -1383,7 +1454,7 @@ private enum class AudioControlFocusTarget {
     Persist
 }
 
-private fun formatAudioDelay(delayMs: Int): String {
+internal fun formatAudioDelay(delayMs: Int): String {
     return if (delayMs == 0) {
         String.format(Locale.US, "%.3fs", 0f)
     } else {

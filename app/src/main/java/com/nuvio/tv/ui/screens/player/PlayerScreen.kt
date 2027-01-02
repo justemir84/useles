@@ -2082,7 +2082,8 @@ fun PlayerScreen(
                     PlayerEvent.OnAddExternalAudio(
                         url = rendition.url,
                         title = rendition.name,
-                        language = rendition.language
+                        language = rendition.language,
+                        headers = rendition.headers
                     )
                 )
             },
@@ -2095,6 +2096,12 @@ fun PlayerScreen(
             dubOffsetMs = uiState.dubOffsetMs,
             onSetDubOffsetMs = { viewModel.onEvent(PlayerEvent.OnSetDubOffsetMs(it)) },
             onStopExternalAudio = { viewModel.onEvent(PlayerEvent.OnStopExternalAudio) },
+            isDubDownloading = uiState.isDubDownloading,
+            dubDownloadProgress = uiState.dubDownloadProgress,
+            isDubAttached = uiState.isDubAttached,
+            isDubAutoSyncLoading = uiState.isDubAutoSyncLoading,
+            dubAutoSyncMessage = uiState.dubAutoSyncMessage,
+            onDubAutoSync = { viewModel.onEvent(PlayerEvent.OnDubAutoSync) },
             onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay) },
             modifier = Modifier
                 .fillMaxSize()

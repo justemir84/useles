@@ -460,6 +460,17 @@ class PlayerRuntimeController(
     internal var dubSyncJob: Job? = null
     internal var dubOffsetMs: Int = 0
     internal var dubWasMainVolume: Float = 1f
+    internal var dubPauseAnchorMs: Long? = null
+    internal var dubMainListener: androidx.media3.common.Player.Listener? = null
+    internal var dubBaseSpeed: Float = 1f
+    internal var dubDownloadJob: Job? = null
+    internal var dubShiftMs: Double = 0.0
+    internal var dubScale: Double = 1.0
+    internal var dubAutoSyncJob: Job? = null
+    internal var dubRendition: DubbingAudioRendition? = null
+    internal var dubResolvedUrl: String? = null
+    internal var mpvDubOffsetMs: Int = 0
+    internal var mpvOriginalAudioId: Int? = null
     @Volatile var videoAspectRatio: Float = 0f
     @Volatile var exoPlayerView: androidx.media3.ui.PlayerView? = null
     internal var _loadControl: DefaultLoadControl? = null

@@ -141,6 +141,10 @@ internal fun PlayerRuntimeController.applyAudioDelay(delayMs: Int) {
     audioDelayParts.persistableDeviceMs?.let { persistAudioDelayForCurrentRoute(it) }
 }
 
+/** Delay libmpv should apply: the regular total plus an attached dub's own offset. */
+internal fun PlayerRuntimeController.mergedMpvAudioDelayMs(): Int =
+    (_uiState.value.audioDelayMs + mpvDubOffsetMs).coerceIn(AUDIO_DELAY_MIN_MS, AUDIO_DELAY_MAX_MS)
+
 /** Pushes the current total delay to the UI state and the active engine. */
 internal fun PlayerRuntimeController.applyEffectiveAudioDelay() {
     val totalMs = audioDelayParts.totalMs
@@ -148,13 +152,14 @@ internal fun PlayerRuntimeController.applyEffectiveAudioDelay() {
     _exoPlayer?.getAssHandlerCompat()?.let { it.audioDelayUs = totalMs.toLong() * 1000L }
     _uiState.update { it.copy(audioDelayMs = totalMs) }
     if (isUsingMpvEngine()) {
-        mpvView?.setAudioDelayMs(totalMs)
+        mpvView?.setAudioDelayMs(mergedMpvAudioDelayMs())
     }
     applyStreamSubtitleOffset()
 }
 
 /** A new stream was selected: swap in its delay hint and drop the tweak made on the previous one. */
 internal fun PlayerRuntimeController.applyStreamAudioDelay(streamDelayMs: Int?, streamLanguage: String? = null) {
+    mpvDubOffsetMs = 0
     audioDelayParts = audioDelayParts.withStream(streamDelayMs ?: 0, streamLanguage)
     syncStreamDelayWithSelectedTracks(forceApply = true)
 }
@@ -1852,7 +1857,7 @@ fun PlayerRuntimeController.onEvent(
             }
         }
         is PlayerEvent.OnAddExternalAudio -> {
-            addExternalAudio(event.url, event.title, event.language)
+            addExternalAudio(event.url, event.title, event.language, event.headers)
         }
         is PlayerEvent.OnInspectDubbingUrl -> {
             inspectDubbingUrl(event.url)
@@ -1861,10 +1866,13 @@ fun PlayerRuntimeController.onEvent(
             inspectDubbingSource(event.index)
         }
         is PlayerEvent.OnSetDubOffsetMs -> {
-            setExoDubOffsetMs(event.offsetMs)
+            setDubOffsetMs(event.offsetMs)
         }
         is PlayerEvent.OnStopExternalAudio -> {
-            stopExoDubbing()
+            stopExternalAudio()
+        }
+        is PlayerEvent.OnDubAutoSync -> {
+            dubRendition?.let { runDubAutoSync(it, dubResolvedUrl, fromAutoMode = false) }
         }
         is PlayerEvent.OnSetAudioDelayMs -> {
             applyAudioDelay(event.delayMs)

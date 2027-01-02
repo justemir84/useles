@@ -245,7 +245,7 @@ internal fun PlayerRuntimeController.applyMpvBluetoothAudioRouteInPlace(isBlueto
     val wasPlaying = hasActivePlayIntent() && !userPausedManually
     view.applyBluetoothAudioRoute(isBluetooth, reloadOutput = true)
     // ao-reload can drop live properties; re-pin the current per-route delay.
-    view.setAudioDelayMs(_uiState.value.audioDelayMs)
+    view.setAudioDelayMs(mergedMpvAudioDelayMs())
     view.applyAudioAmplificationDb(_uiState.value.audioAmplificationDb)
     if (!wasPlaying || userPausedManually) {
         view.setPaused(true)

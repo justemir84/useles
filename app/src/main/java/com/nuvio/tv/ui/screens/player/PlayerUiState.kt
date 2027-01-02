@@ -133,6 +133,13 @@ data class PlayerUiState(
     val isExoDubActive: Boolean = false,
     /** Delay of the dubbing audio against the video; positive means it plays later. */
     val dubOffsetMs: Int = 0,
+    /** A dubbing audio download is running; [dubDownloadProgress] is 0..1 or null if unknown. */
+    val isDubDownloading: Boolean = false,
+    val dubDownloadProgress: Float? = null,
+    /** A dubbing audio track is attached on either engine. */
+    val isDubAttached: Boolean = false,
+    val isDubAutoSyncLoading: Boolean = false,
+    val dubAutoSyncMessage: String? = null,
     val showSubtitleOverlay: Boolean = false,
     val showSubtitleStylePanel: Boolean = false,
     val subtitleSyncPanel: SubtitleSyncPanelState? = null,
@@ -380,11 +387,17 @@ sealed class PlayerEvent {
     data object OnDismissChaptersPanel : PlayerEvent()
     data class OnSelectChapter(val index: Int) : PlayerEvent()
     data class OnSelectAudioTrack(val index: Int) : PlayerEvent()
-    data class OnAddExternalAudio(val url: String, val title: String? = null, val language: String? = null) : PlayerEvent()
+    data class OnAddExternalAudio(
+        val url: String,
+        val title: String? = null,
+        val language: String? = null,
+        val headers: Map<String, String> = emptyMap(),
+    ) : PlayerEvent()
     data class OnInspectDubbingUrl(val url: String) : PlayerEvent()
     data class OnInspectDubbingSource(val index: Int) : PlayerEvent()
     data class OnSetDubOffsetMs(val offsetMs: Int) : PlayerEvent()
     data object OnStopExternalAudio : PlayerEvent()
+    data object OnDubAutoSync : PlayerEvent()
     data class OnSetAudioDelayMs(val delayMs: Int) : PlayerEvent()
     data class OnSetAudioAmplificationDb(val db: Int) : PlayerEvent()
     data class OnSetPersistAudioAmplification(val enabled: Boolean) : PlayerEvent()

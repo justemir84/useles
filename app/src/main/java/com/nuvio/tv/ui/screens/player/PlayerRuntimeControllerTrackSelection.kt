@@ -8,7 +8,9 @@ import androidx.media3.common.TrackSelectionOverride
 import com.nuvio.tv.domain.model.Subtitle
 import com.nuvio.tv.ui.screens.player.autosync.AutoSyncSyncedSubtitle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 internal fun PlayerRuntimeController.filterEpisodeStreamsByAddon(addonName: String?) {
@@ -473,33 +475,94 @@ internal fun PlayerRuntimeController.toSubtitleConfiguration(subtitle: Subtitle)
 
 /**
  * Attaches [url] as extra audio on the current playback: an external audio track on libmpv, a
- * synced sidecar player on ExoPlayer (see [startExoDubbing]).
+ * synced sidecar player on ExoPlayer (see [startExoDubbing]). With the download playback mode
+ * (Titanium setting) the audio is cached to a local file first and that file is attached.
  */
 internal fun PlayerRuntimeController.addExternalAudio(
     url: String,
     title: String? = null,
     language: String? = null,
+    headers: Map<String, String> = emptyMap(),
 ) {
     val trimmedUrl = url.trim()
     if (trimmedUrl.isEmpty()) return
-    if (!isUsingMpvEngine()) {
-        startExoDubbing(
-            DubbingAudioRendition(url = trimmedUrl, name = title, language = language, isDefault = false)
+    dubDownloadJob?.cancel()
+    dubDownloadJob = scope.launch {
+        val settings = runCatching { playerSettingsDataStore.playerSettings.first() }.getOrNull()
+        val rendition = DubbingAudioRendition(
+            url = trimmedUrl,
+            name = title,
+            language = language,
+            isDefault = false,
+            headers = headers,
         )
-        return
-    }
-    val view = mpvView ?: return
-    val wasPlaying = isPlaybackCurrentlyPlaying()
-    val added = view.addAndSelectExternalAudio(
-        trimmedUrl,
-        title = title ?: "Dublaj",
-        language = language ?: "tr",
-    )
-    Log.d(PlayerRuntimeController.TAG, "External audio add url=$trimmedUrl success=$added")
-    if (added) {
-        updateMpvAvailableTracks()
-        keepMpvPlayingIfNeeded(wasPlaying)
+        dubRendition = rendition
+        val storedSync = DubSyncStore.load(context, dubStoreKey(rendition))
+        if (storedSync != null) {
+            dubShiftMs = storedSync.shiftMs.toDouble()
+            dubScale = storedSync.scale.toDouble()
+            dubBaseSpeed = storedSync.scale
+        } else {
+            dubScale = 1.0
+            dubBaseSpeed = 1f
+            dubShiftMs = -_uiState.value.dubOffsetMs.toDouble()
+        }
+        var resolvedUrl: String? = null
+        if (settings?.dubPlayMode == com.nuvio.tv.data.local.DubPlayMode.DOWNLOAD) {
+            val cached = DubAudioDownloader.cachedFile(context, trimmedUrl)
+            if (cached != null) {
+                resolvedUrl = android.net.Uri.fromFile(cached).toString()
+            } else {
+                _uiState.update { it.copy(isDubDownloading = true, dubDownloadProgress = 0f) }
+                val result = DubAudioDownloader.download(context, trimmedUrl, headers) { progress ->
+                    _uiState.update { it.copy(dubDownloadProgress = progress) }
+                }
+                _uiState.update { it.copy(isDubDownloading = false, dubDownloadProgress = null) }
+                result.onSuccess { resolvedUrl = android.net.Uri.fromFile(it).toString() }
+                    .onFailure {
+                        Log.w(
+                            PlayerRuntimeController.TAG,
+                            "Dub audio download failed, streaming instead: ${it.message}"
+                        )
+                    }
+            }
+        }
+        if (!isActive) return@launch
+        dubResolvedUrl = resolvedUrl
+        Log.d(PlayerRuntimeController.TAG, "External audio attach url=$trimmedUrl resolved=$resolvedUrl")
+        var attached = false
+        if (!isUsingMpvEngine()) {
+            startExoDubbing(rendition, headers = headers, resolvedUrl = resolvedUrl)
+            attached = dubExoPlayer != null
+        } else {
+            val view = mpvView ?: return@launch
+            if (mpvOriginalAudioId == null) {
+                mpvOriginalAudioId = view.selectedAudioTrackId()
+            }
+            mpvDubOffsetMs = DubAutoSyncMath.uiOffsetMs(
+                currentPlaybackPositionMs() ?: 0L,
+                dubScale,
+                dubShiftMs,
+            )
+            val wasPlaying = isPlaybackCurrentlyPlaying()
+            val added = view.addAndSelectExternalAudio(
+                resolvedUrl ?: trimmedUrl,
+                title = title ?: "Dublaj",
+                language = language ?: "tr",
+            )
+            Log.d(PlayerRuntimeController.TAG, "External audio add url=$trimmedUrl success=$added")
+            attached = added
+            if (added) {
+                updateMpvAvailableTracks()
+                keepMpvPlayingIfNeeded(wasPlaying)
+                _uiState.update { it.copy(isDubAttached = true) }
+                applyEffectiveAudioDelay()
+            }
+        }
         _uiState.update { it.copy(dubRenditions = emptyList()) }
+        if (attached && settings?.dubSyncMode == com.nuvio.tv.data.local.DubSyncMode.AUTO) {
+            runDubAutoSync(rendition, resolvedUrl, fromAutoMode = true)
+        }
     }
 }
 
@@ -515,7 +578,7 @@ internal fun PlayerRuntimeController.inspectDubbingUrl(
     if (trimmedUrl.isEmpty()) return
     _uiState.update { it.copy(isDubInspectLoading = true, dubRenditions = emptyList()) }
     scope.launch {
-        val renditions = DubbingAudioSource.inspect(trimmedUrl, headers).getOrDefault(emptyList())
+        val renditions = DubbingAudioSource.inspect(context, trimmedUrl, headers).getOrDefault(emptyList())
         _uiState.update {
             it.copy(isDubInspectLoading = false, dubRenditions = renditions)
         }

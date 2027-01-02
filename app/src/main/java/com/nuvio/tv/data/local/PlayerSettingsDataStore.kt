@@ -353,6 +353,8 @@ data class PlayerSettings(
     val centerMixLevelDb: Int = 0,
     val persistAudioAmplification: Boolean = false,
     val rememberAudioDelayPerDevice: Boolean = true,
+    val dubSyncMode: DubSyncMode = DubSyncMode.MANUAL,
+    val dubPlayMode: DubPlayMode = DubPlayMode.DOWNLOAD,
     val preferredAudioLanguage: String = AudioLanguageOption.DEVICE,
     val secondaryPreferredAudioLanguage: String? = null,
     val loadingOverlayEnabled: Boolean = true,
@@ -577,6 +579,18 @@ enum class InternalPlayerEngine {
     AUTO
 }
 
+/** Dubbing sync behaviour (Titanium setting): analysed on attach, or only on request. */
+enum class DubSyncMode {
+    MANUAL,
+    AUTO
+}
+
+/** Dubbing audio source mode (Titanium setting): downloaded to cache, or streamed. */
+enum class DubPlayMode {
+    DOWNLOAD,
+    STREAM
+}
+
 enum class LibassRenderType {
     // Legacy values kept for backward compatibility with persisted preferences.
     // The new libass module always uses the SurfaceView atlas pipeline.
@@ -688,6 +702,8 @@ class PlayerSettingsDataStore @Inject constructor(
     // Keys
     private val playerPreferenceKey = stringPreferencesKey("player_preference")
     private val internalPlayerEngineKey = stringPreferencesKey("internal_player_engine")
+    private val dubSyncModeKey = stringPreferencesKey("dub_sync_mode")
+    private val dubPlayModeKey = stringPreferencesKey("dub_play_mode")
     private val autoSwitchInternalPlayerOnErrorKey = booleanPreferencesKey("auto_switch_internal_player_on_error")
     private val useLibassKey = booleanPreferencesKey("use_libass")
     private val libassRenderTypeKey = stringPreferencesKey("libass_render_type")
@@ -1087,6 +1103,12 @@ class PlayerSettingsDataStore @Inject constructor(
                 internalPlayerEngine = prefs[internalPlayerEngineKey]?.let {
                     runCatching { InternalPlayerEngine.valueOf(it) }.getOrDefault(InternalPlayerEngine.EXOPLAYER)
                 } ?: InternalPlayerEngine.EXOPLAYER,
+                dubSyncMode = prefs[dubSyncModeKey]?.let {
+                    runCatching { DubSyncMode.valueOf(it) }.getOrDefault(DubSyncMode.MANUAL)
+                } ?: DubSyncMode.MANUAL,
+                dubPlayMode = prefs[dubPlayModeKey]?.let {
+                    runCatching { DubPlayMode.valueOf(it) }.getOrDefault(DubPlayMode.DOWNLOAD)
+                } ?: DubPlayMode.DOWNLOAD,
                 autoSwitchInternalPlayerOnError = prefs[autoSwitchInternalPlayerOnErrorKey] ?: false,
                 useLibass = prefs[useLibassKey] ?: true,
                 libassRenderType = prefs[libassRenderTypeKey]?.let {
@@ -1358,6 +1380,18 @@ class PlayerSettingsDataStore @Inject constructor(
     suspend fun setInternalPlayerEngine(engine: InternalPlayerEngine) {
         store().edit { prefs ->
             prefs[internalPlayerEngineKey] = engine.name
+        }
+    }
+
+    suspend fun setDubSyncMode(mode: DubSyncMode) {
+        store().edit { prefs ->
+            prefs[dubSyncModeKey] = mode.name
+        }
+    }
+
+    suspend fun setDubPlayMode(mode: DubPlayMode) {
+        store().edit { prefs ->
+            prefs[dubPlayModeKey] = mode.name
         }
     }
 

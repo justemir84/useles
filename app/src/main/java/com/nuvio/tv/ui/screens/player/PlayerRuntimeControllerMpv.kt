@@ -42,7 +42,7 @@ internal fun PlayerRuntimeController.attachMpvView(view: NuvioMpvSurfaceView?) {
         view.applySubtitleStyle(_uiState.value.effectiveSubtitleStyle, _uiState.value.effectiveAssSubtitleStyle)
         view.setSubtitleDelayMs(mpvSubtitleDelayMs(_uiState.value.subtitleDelayMs))
         view.applyBluetoothAudioRoute(currentAudioOutputRoute?.isBluetooth == true)
-        view.setAudioDelayMs(_uiState.value.audioDelayMs)
+        view.setAudioDelayMs(mergedMpvAudioDelayMs())
         view.applyAspectMode(_uiState.value.aspectMode)
         view.setPaused(isInBackground || userPausedManually)
         applyPendingMpvSeekIfNeeded(view)
@@ -167,7 +167,7 @@ internal fun PlayerRuntimeController.initializeMpvPlayer(
         view.applySubtitleStyle(_uiState.value.effectiveSubtitleStyle, _uiState.value.effectiveAssSubtitleStyle)
         view.setSubtitleDelayMs(mpvSubtitleDelayMs(_uiState.value.subtitleDelayMs))
         view.applyBluetoothAudioRoute(currentAudioOutputRoute?.isBluetooth == true)
-        view.setAudioDelayMs(_uiState.value.audioDelayMs)
+        view.setAudioDelayMs(mergedMpvAudioDelayMs())
         view.applyAspectMode(_uiState.value.aspectMode)
         view.setPaused(isInBackground || userPausedManually)
         applyPendingMpvSeekIfNeeded(view)
@@ -610,7 +610,9 @@ internal fun PlayerRuntimeController.applyPendingMpvSeekIfNeeded(
 
     view.seekToMs(target)
     view.setSubtitleDelayMs(mpvSubtitleDelayMs(state.subtitleDelayMs))
-    view.setAudioDelayMs(state.audioDelayMs)
+    view.setAudioDelayMs(
+        (state.audioDelayMs + mpvDubOffsetMs).coerceIn(AUDIO_DELAY_MIN_MS, AUDIO_DELAY_MAX_MS)
+    )
     if (state.pendingSeekPosition != target) {
         _uiState.update { it.copy(pendingSeekPosition = target) }
     }
@@ -670,7 +672,7 @@ internal fun PlayerRuntimeController.seekPlaybackTo(
             if (exact) view.seekToMsExact(positionMs) else view.seekToMs(positionMs)
             // Keep subtitle/audio delay sticky during FF/RW seeks.
             view.setSubtitleDelayMs(mpvSubtitleDelayMs(_uiState.value.subtitleDelayMs))
-            view.setAudioDelayMs(_uiState.value.audioDelayMs)
+            view.setAudioDelayMs(mergedMpvAudioDelayMs())
         }
         refreshMpvMediaSession()
     } else {
