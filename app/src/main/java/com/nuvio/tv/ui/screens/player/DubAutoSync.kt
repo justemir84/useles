@@ -12,6 +12,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.text.CuesWithTiming
 import com.nuvio.tv.R
+import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.data.local.DubSyncMode
 import com.nuvio.tv.ui.screens.player.audiosync.AudioSpotSampler
 import com.nuvio.tv.ui.screens.player.audiosync.AudioSyncDecoder
@@ -34,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -248,6 +250,64 @@ private suspend fun PlayerRuntimeController.dubReferenceTrack(): SubtitleSpeechT
     val body = downloadSubtitleBody(addon.url, addon.lang, addon.headers)
     val parsed = parseSidecarTimedCuesRobust(body, addon.url)
     return SubtitleSpeechTrack.fromCues(fromTimedCues(parsed.cues)).takeIf { it.size >= 20 }
+}
+
+/**
+ * Runs a fresh stream search for this title and merges the results into the dub picker.
+ * Triggered from a plugin tab that has no sources yet, so every installed plugin can be
+ * consulted without leaving the player.
+ */
+internal fun PlayerRuntimeController.searchDubSources() {
+    if (dubSourceSearchJob?.isActive == true) return
+    val type = navigationArgs.contentType ?: _uiState.value.contentType ?: return
+    val videoId = navigationArgs.videoId ?: return
+    dubSourceSearchJob = scope.launch {
+        _uiState.update { it.copy(isDubSourceSearchLoading = true) }
+        try {
+            val result = withTimeoutOrNull(60_000L) {
+                streamRepository.getStreamsFromAllAddons(
+                    type = type,
+                    videoId = videoId,
+                    season = currentSeason,
+                    episode = currentEpisode,
+                    forceRefresh = false,
+                    contentId = navigationArgs.contentId,
+                ).first { it !is NetworkResult.Loading }
+            }
+            val groups = (result as? NetworkResult.Success)?.data.orEmpty()
+            val sources = groups.flatMap { group -> group.streams }
+                .mapNotNull { stream ->
+                    val url = stream.getStreamUrl()
+                        ?.takeIf { it.isNotBlank() && it != currentStreamUrl }
+                        ?: return@mapNotNull null
+                    DubbingSourceHandoff.Source(
+                        url = url,
+                        label = stream.getDisplayName(),
+                        addonName = stream.addonName,
+                        headers = stream.behaviorHints?.proxyHeaders?.request.orEmpty(),
+                    )
+                }
+                .distinctBy { it.url }
+                .sortedByDescending { source ->
+                    val label = "${source.label} ${source.addonName.orEmpty()}".lowercase()
+                    if ("dublaj" in label || "dub" in label) 1 else 0
+                }
+            _uiState.update { state ->
+                val merged = (state.dubSources + sources).distinctBy { it.url }
+                state.copy(
+                    dubSources = merged,
+                    dubPluginNames = (state.dubPluginNames + groups.map { it.addonName } +
+                        merged.mapNotNull { it.addonName }).distinct(),
+                    isDubSourceSearchLoading = false,
+                )
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            Log.w(PlayerRuntimeController.TAG, "Dub source search failed: ${error.message}", error)
+            _uiState.update { it.copy(isDubSourceSearchLoading = false) }
+        }
+    }
 }
 
 /**

@@ -2102,6 +2102,13 @@ fun PlayerScreen(
             isDubAutoSyncLoading = uiState.isDubAutoSyncLoading,
             dubAutoSyncMessage = uiState.dubAutoSyncMessage,
             onDubAutoSync = { viewModel.onEvent(PlayerEvent.OnDubAutoSync) },
+            dubSyncMode = uiState.dubSyncMode,
+            dubAttachedUrl = uiState.dubAttachedUrl,
+            dubStatusMessage = uiState.dubStatusMessage,
+            onSetDubSyncMode = { viewModel.onEvent(PlayerEvent.OnSetDubSyncMode(it)) },
+            dubPluginNames = uiState.dubPluginNames,
+            isDubSourceSearchLoading = uiState.isDubSourceSearchLoading,
+            onSearchDubSources = { viewModel.onEvent(PlayerEvent.OnSearchDubSources) },
             onDismiss = { viewModel.onEvent(PlayerEvent.OnDismissTransientOverlay) },
             modifier = Modifier
                 .fillMaxSize()

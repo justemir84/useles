@@ -78,10 +78,12 @@ internal object DubbingAudioSource {
             val attributes = parseAttributes(line.substringAfter(':'))
             if (!attributes["TYPE"].equals("AUDIO", ignoreCase = true)) continue
             val renditionUri = attributes["URI"]?.takeIf { it.isNotBlank() } ?: continue
+            val renditionName = attributes["NAME"]?.takeIf { it.isNotBlank() }
             renditions += DubbingAudioRendition(
                 url = resolveUri(url, renditionUri),
-                name = attributes["NAME"]?.takeIf { it.isNotBlank() },
-                language = attributes["LANGUAGE"]?.takeIf { it.isNotBlank() },
+                name = renditionName,
+                language = attributes["LANGUAGE"]?.takeIf { it.isNotBlank() }
+                    ?: inferLanguageFromName(renditionName),
                 isDefault = attributes["DEFAULT"].equals("YES", ignoreCase = true),
                 channels = attributes["CHANNELS"]?.takeIf { it.isNotBlank() }?.let { normalizeChannels(it) },
             )
@@ -95,6 +97,26 @@ internal object DubbingAudioSource {
 
     private fun normalizeChannels(channels: String): String =
         if (channels.contains("JOC", ignoreCase = true)) "Atmos" else channels
+
+    /**
+     * Renditions often carry no LANGUAGE attribute, only a name like "Turkish" or "TR Dub".
+     * Recognizes the common language words and two-letter tokens in such names.
+     */
+    private fun inferLanguageFromName(name: String?): String? {
+        val normalized = name?.lowercase(Locale.ROOT)?.takeIf { it.isNotBlank() } ?: return null
+        val tokens = normalized.split(Regex("[^a-zçğıöşü]+")).filter { it.isNotEmpty() }
+        fun hasToken(token: String) = token in tokens
+        return when {
+            normalized.contains("türk") || normalized.contains("turk") || hasToken("tr") -> "tr"
+            normalized.contains("ingiliz") || normalized.contains("english") || hasToken("en") -> "en"
+            normalized.contains("arab") || hasToken("ar") -> "ar"
+            normalized.contains("rus") || hasToken("ru") -> "ru"
+            normalized.contains("alman") || normalized.contains("german") || hasToken("de") -> "de"
+            normalized.contains("frans") || normalized.contains("french") || hasToken("fr") -> "fr"
+            normalized.contains("ispanyol") || normalized.contains("spanish") || hasToken("es") -> "es"
+            else -> null
+        }
+    }
 
     /**
      * Best-effort quality probe for one rendition: codec from a sample of its first segment and

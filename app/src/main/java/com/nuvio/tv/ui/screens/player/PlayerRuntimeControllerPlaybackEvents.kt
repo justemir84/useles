@@ -1874,6 +1874,12 @@ fun PlayerRuntimeController.onEvent(
         is PlayerEvent.OnDubAutoSync -> {
             dubRendition?.let { runDubAutoSync(it, dubResolvedUrl, fromAutoMode = false) }
         }
+        is PlayerEvent.OnSetDubSyncMode -> {
+            setDubSyncMode(event.mode)
+        }
+        is PlayerEvent.OnSearchDubSources -> {
+            searchDubSources()
+        }
         is PlayerEvent.OnSetAudioDelayMs -> {
             applyAudioDelay(event.delayMs)
         }

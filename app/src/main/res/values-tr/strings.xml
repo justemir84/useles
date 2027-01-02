@@ -2034,8 +2034,8 @@
     <string name="titanium_sync_auto">Otomatik</string>
     <string name="titanium_sync_manual">Manuel</string>
     <string name="titanium_play_mode">Çalma modu</string>
-    <string name="titanium_play_mode_sub">Önerilen: İndirerek. Ses dosyası cihaza iner; durdurma, ileri/geri sarma ve senkron kararlı çalışır. Akış hemen başlar ancak zayıf bağlantıda kesintiler olabilir.</string>
-    <string name="titanium_play_download">İndirerek (önerilen)</string>
+    <string name="titanium_play_mode_sub">Önerilen: Akış. Anında başlar ve TV kutularında en kararlı şekilde çalışır. İndirerek, ses dosyasını cihaza indirir; seek daha kararlı olur ancak alan kaplar ve önce inmesi beklenir.</string>
+    <string name="titanium_play_download">İndirerek</string>
     <string name="titanium_play_stream">Akış</string>
     <string name="audio_dub_section">Dublaj</string>
     <string name="audio_dub_sources_title">Bu içeriğin kaynakları</string>
@@ -2043,6 +2043,11 @@
     <string name="audio_dub_source_other">Diğer</string>
     <string name="audio_dub_active">Dublaj aktif · %1$s</string>
     <string name="audio_dub_remove">Kaldır</string>
+    <string name="audio_dub_searching_sources">Kaynaklar aranıyor…</string>
+    <string name="audio_dub_no_sources">Bu başlık için bu pluginden kaynak gelmedi.</string>
+    <string name="audio_dub_attached">Dublaj eklendi: %1$s</string>
+    <string name="audio_dub_attach_failed">Dublaj eklenemedi.</string>
+    <string name="audio_dub_sync_mode_label">Senkron: %1$s</string>
     <string name="audio_dub_downloading">Ses indiriliyor…</string>
     <string name="audio_dub_downloading_progress">Ses indiriliyor… %1$d%%</string>
     <string name="audio_dub_autosync">Otomatik senkron</string>

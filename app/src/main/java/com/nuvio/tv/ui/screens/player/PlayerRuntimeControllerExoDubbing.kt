@@ -6,6 +6,7 @@ import androidx.media3.common.C
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import com.nuvio.tv.R
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.update
@@ -32,15 +33,16 @@ private const val DUB_MAX_SPEED_ADJUST = 0.05
  * the main player. Media3 cannot attach an external audio track to a running video, so the
  * dubbing source runs on its own player while [syncExoDub] follows the video's position.
  *
- * [offsetMs] delays the dub against the video: positive means the dub plays later.
- * [resolvedUrl] plays a downloaded local copy instead of [DubbingAudioRendition.url].
+ * The alignment comes from [dubShiftMs]/[dubScale] (set by the caller, auto-sync
+ * or a stored result). [resolvedUrl] plays a downloaded local copy instead of
+ * [DubbingAudioRendition.url]. Returns false when there is no main player to sync with.
  */
 internal fun PlayerRuntimeController.startExoDubbing(
     rendition: DubbingAudioRendition,
     headers: Map<String, String> = emptyMap(),
     resolvedUrl: String? = null,
-) {
-    val main = _exoPlayer ?: return
+): Boolean {
+    val main = _exoPlayer ?: return false
     stopExoDubbing(restoreMainAudio = true)
     val sourceUrl = resolvedUrl ?: rendition.url
     val uiOffsetMs = DubAutoSyncMath.uiOffsetMs(main.currentPosition, dubScale, dubShiftMs)
@@ -55,6 +57,19 @@ internal fun PlayerRuntimeController.startExoDubbing(
         .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true)
         .build()
     dub.setMediaSource(mediaSourceFactory.createMediaSource(context, sourceUrl, headers))
+    // Start at the aligned position instead of from zero: pending seeks are applied on prepare.
+    dub.seekTo(clampDubTargetMs(DubAutoSyncMath.dubPositionMs(main.currentPosition, dubScale, dubShiftMs), dub))
+    dub.addListener(object : Player.Listener {
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            Log.w(
+                PlayerRuntimeController.TAG,
+                "Dub player error: ${error.errorCodeName} ${error.message}"
+            )
+            _uiState.update {
+                it.copy(dubStatusMessage = context.getString(R.string.audio_dub_attach_failed))
+            }
+        }
+    })
     dub.prepare()
     if (dubBaseSpeed != 1f) {
         dub.playbackParameters = PlaybackParameters(dubBaseSpeed)
@@ -66,7 +81,14 @@ internal fun PlayerRuntimeController.startExoDubbing(
     dubWasMainVolume = main.volume
     // The dub replaces the file's own audio; subtitles and video stay on the main player.
     main.volume = 0f
-    _uiState.update { it.copy(isExoDubActive = true, isDubAttached = true, dubOffsetMs = uiOffsetMs) }
+    _uiState.update {
+        it.copy(
+            isExoDubActive = true,
+            isDubAttached = true,
+            dubOffsetMs = uiOffsetMs,
+            dubAttachedUrl = rendition.url,
+        )
+    }
     // Pause edge: stop the dub in the same callback instead of waiting for the next poll tick,
     // and remember where the video stopped so resume can realign in one seek.
     val listener = object : Player.Listener {
@@ -84,6 +106,7 @@ internal fun PlayerRuntimeController.startExoDubbing(
         var lastMainPositionMs = main.currentPosition
         var wasPlaying = main.isPlaying
         var cooldownUntilMs = SystemClock.uptimeMillis() + DUB_RESYNC_COOLDOWN_MS
+        var endedRecoveryAnchorMs = -1L
         while (isActive) {
             delay(DUB_SYNC_INTERVAL_MS)
             if (dubExoPlayer !== dub) break
@@ -97,6 +120,18 @@ internal fun PlayerRuntimeController.startExoDubbing(
                     dub.playbackParameters = PlaybackParameters(dubBaseSpeed)
                 }
                 dubPauseAnchorMs = main.currentPosition
+                if (dub.playbackState == Player.STATE_ENDED &&
+                    endedRecoveryAnchorMs != main.currentPosition
+                ) {
+                    // Ran past the dub's end while paused: park it at the anchor for resume.
+                    endedRecoveryAnchorMs = main.currentPosition
+                    dub.seekTo(
+                        clampDubTargetMs(
+                            DubAutoSyncMath.dubPositionMs(main.currentPosition, dubScale, dubShiftMs),
+                            dub,
+                        )
+                    )
+                }
                 wasPlaying = false
                 lastMainPositionMs = main.currentPosition
                 continue
@@ -104,10 +139,32 @@ internal fun PlayerRuntimeController.startExoDubbing(
             if (!wasPlaying) {
                 // Resume edge: one-shot realignment to where the video stopped.
                 val anchorMs = dubPauseAnchorMs ?: main.currentPosition
-                dub.seekTo(DubAutoSyncMath.dubPositionMs(anchorMs, dubScale, dubShiftMs))
+                dub.seekTo(
+                    clampDubTargetMs(
+                        DubAutoSyncMath.dubPositionMs(anchorMs, dubScale, dubShiftMs),
+                        dub,
+                    )
+                )
                 dub.playbackParameters = PlaybackParameters(dubBaseSpeed)
                 cooldownUntilMs = nowMs + DUB_RESYNC_COOLDOWN_MS
+                endedRecoveryAnchorMs = -1L
                 wasPlaying = true
+            }
+            if (dub.playbackState == Player.STATE_ENDED) {
+                // Seek overshot the dub's end (shorter cut or bad duration): recover once
+                // per anchor instead of seeking in circles.
+                val anchorMs = main.currentPosition
+                if (endedRecoveryAnchorMs != anchorMs) {
+                    endedRecoveryAnchorMs = anchorMs
+                    dub.seekTo(
+                        clampDubTargetMs(
+                            DubAutoSyncMath.dubPositionMs(anchorMs, dubScale, dubShiftMs),
+                            dub,
+                        )
+                    )
+                    dub.playbackParameters = PlaybackParameters(dubBaseSpeed)
+                    cooldownUntilMs = nowMs + DUB_RESYNC_COOLDOWN_MS
+                }
             }
             if (!dub.isPlaying) dub.play()
             if (nowMs >= cooldownUntilMs && dub.playbackState == Player.STATE_READY) {
@@ -117,7 +174,7 @@ internal fun PlayerRuntimeController.startExoDubbing(
                 val driftMs = dub.currentPosition - targetMs
                 when {
                     mainSeeked || abs(driftMs) > DUB_HARD_RESYNC_MS -> {
-                        dub.seekTo(targetMs)
+                        dub.seekTo(clampDubTargetMs(targetMs, dub))
                         dub.playbackParameters = PlaybackParameters(dubBaseSpeed)
                         cooldownUntilMs = nowMs + DUB_RESYNC_COOLDOWN_MS
                     }
@@ -143,6 +200,17 @@ internal fun PlayerRuntimeController.startExoDubbing(
             }
             lastMainPositionMs = main.currentPosition
         }
+    }
+    return true
+}
+
+/** Keeps a seek target inside the dub's known duration so it cannot land past the end. */
+private fun clampDubTargetMs(targetMs: Long, dub: ExoPlayer): Long {
+    val durationMs = dub.duration
+    return if (durationMs > 0 && durationMs != C.TIME_UNSET) {
+        targetMs.coerceAtMost((durationMs - 500L).coerceAtLeast(0L))
+    } else {
+        targetMs.coerceAtLeast(0L)
     }
 }
 
@@ -173,7 +241,9 @@ internal fun PlayerRuntimeController.stopExoDubbing(restoreMainAudio: Boolean = 
     }
     mpvDubOffsetMs = 0
     if (_uiState.value.isExoDubActive || _uiState.value.isDubAttached) {
-        _uiState.update { it.copy(isExoDubActive = false, isDubAttached = false) }
+        _uiState.update {
+            it.copy(isExoDubActive = false, isDubAttached = false, dubAttachedUrl = null)
+        }
     }
 }
 
@@ -190,7 +260,12 @@ internal fun PlayerRuntimeController.setDubOffsetMs(offsetMs: Int) {
         dubOffsetMs = clamped
         dubShiftMs = DubAutoSyncMath.shiftForUiOffset(main.currentPosition, dubScale, clamped)
         _uiState.update { it.copy(dubOffsetMs = clamped) }
-        exo.seekTo(DubAutoSyncMath.dubPositionMs(main.currentPosition, dubScale, dubShiftMs))
+        exo.seekTo(
+            clampDubTargetMs(
+                DubAutoSyncMath.dubPositionMs(main.currentPosition, dubScale, dubShiftMs),
+                exo,
+            )
+        )
     } else if (isUsingMpvEngine()) {
         mpvDubOffsetMs = clamped
         _uiState.update { it.copy(dubOffsetMs = clamped) }
@@ -220,6 +295,18 @@ internal fun PlayerRuntimeController.stopExternalAudio() {
     dubShiftMs = 0.0
     dubBaseSpeed = 1f
     _uiState.update {
-        it.copy(isDubAttached = false, isExoDubActive = false, dubAutoSyncMessage = null)
+        it.copy(
+            isDubAttached = false,
+            isExoDubActive = false,
+            dubAttachedUrl = null,
+            dubAutoSyncMessage = null,
+            dubStatusMessage = null,
+        )
     }
+}
+
+/** Persists the Titanium sync-mode setting and mirrors it into the audio menu. */
+internal fun PlayerRuntimeController.setDubSyncMode(mode: com.nuvio.tv.data.local.DubSyncMode) {
+    _uiState.update { it.copy(dubSyncMode = mode) }
+    scope.launch { playerSettingsDataStore.setDubSyncMode(mode) }
 }

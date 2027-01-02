@@ -6,6 +6,7 @@ import androidx.media3.common.TrackGroup
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.nuvio.tv.core.streams.CompiledStreamBadgeFilter
 import com.nuvio.tv.core.streams.StreamBadgePlacement
+import com.nuvio.tv.data.local.DubSyncMode
 import com.nuvio.tv.data.local.FrameRateMatchingMode
 import com.nuvio.tv.data.local.InternalPlayerEngine
 import com.nuvio.tv.data.local.LibassRenderType
@@ -140,6 +141,14 @@ data class PlayerUiState(
     val isDubAttached: Boolean = false,
     val isDubAutoSyncLoading: Boolean = false,
     val dubAutoSyncMessage: String? = null,
+    val dubSyncMode: DubSyncMode = DubSyncMode.MANUAL,
+    /** URL of the rendition currently attached as dubbing audio, if any. */
+    val dubAttachedUrl: String? = null,
+    /** Last dubbing attach outcome shown in the audio menu. */
+    val dubStatusMessage: String? = null,
+    /** Every enabled plugin/addon name, shown as filter tabs even before it returns streams. */
+    val dubPluginNames: List<String> = emptyList(),
+    val isDubSourceSearchLoading: Boolean = false,
     val showSubtitleOverlay: Boolean = false,
     val showSubtitleStylePanel: Boolean = false,
     val subtitleSyncPanel: SubtitleSyncPanelState? = null,
@@ -398,6 +407,8 @@ sealed class PlayerEvent {
     data class OnSetDubOffsetMs(val offsetMs: Int) : PlayerEvent()
     data object OnStopExternalAudio : PlayerEvent()
     data object OnDubAutoSync : PlayerEvent()
+    data class OnSetDubSyncMode(val mode: DubSyncMode) : PlayerEvent()
+    data object OnSearchDubSources : PlayerEvent()
     data class OnSetAudioDelayMs(val delayMs: Int) : PlayerEvent()
     data class OnSetAudioAmplificationDb(val db: Int) : PlayerEvent()
     data class OnSetPersistAudioAmplification(val enabled: Boolean) : PlayerEvent()

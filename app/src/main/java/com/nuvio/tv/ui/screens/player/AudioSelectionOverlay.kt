@@ -122,6 +122,13 @@ internal fun AudioSelectionOverlay(
     isDubAutoSyncLoading: Boolean,
     dubAutoSyncMessage: String?,
     onDubAutoSync: () -> Unit,
+    dubSyncMode: com.nuvio.tv.data.local.DubSyncMode,
+    dubAttachedUrl: String?,
+    dubStatusMessage: String?,
+    onSetDubSyncMode: (com.nuvio.tv.data.local.DubSyncMode) -> Unit,
+    dubPluginNames: List<String>,
+    isDubSourceSearchLoading: Boolean,
+    onSearchDubSources: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -295,6 +302,13 @@ internal fun AudioSelectionOverlay(
                         isDubAutoSyncLoading = isDubAutoSyncLoading,
                         dubAutoSyncMessage = dubAutoSyncMessage,
                         onDubAutoSync = onDubAutoSync,
+                        dubSyncMode = dubSyncMode,
+                        dubAttachedUrl = dubAttachedUrl,
+                        dubStatusMessage = dubStatusMessage,
+                        onSetDubSyncMode = onSetDubSyncMode,
+                        dubPluginNames = dubPluginNames,
+                        isDubSourceSearchLoading = isDubSourceSearchLoading,
+                        onSearchDubSources = onSearchDubSources,
                         dubFieldFocusRequester = dubFieldFocusRequester,
                         dubAddFocusRequester = dubAddFocusRequester
                     )
@@ -494,6 +508,13 @@ private fun AudioControlsContent(
     isDubAutoSyncLoading: Boolean,
     dubAutoSyncMessage: String?,
     onDubAutoSync: () -> Unit,
+    dubSyncMode: com.nuvio.tv.data.local.DubSyncMode,
+    dubAttachedUrl: String?,
+    dubStatusMessage: String?,
+    onSetDubSyncMode: (com.nuvio.tv.data.local.DubSyncMode) -> Unit,
+    dubPluginNames: List<String>,
+    isDubSourceSearchLoading: Boolean,
+    onSearchDubSources: () -> Unit,
     dubFieldFocusRequester: FocusRequester,
     dubAddFocusRequester: FocusRequester
 ) {
@@ -836,15 +857,18 @@ private fun AudioControlsContent(
                 }
             }
 
-            if (dubSources.isNotEmpty()) {
+            if (dubSources.isNotEmpty() || dubPluginNames.isNotEmpty()) {
                 val otherLabel = stringResource(R.string.audio_dub_source_other)
-                val groups = dubSources
-                    .groupBy { it.addonName?.takeIf { name -> name.isNotBlank() } ?: otherLabel }
-                    .toList()
-                var selectedGroup by rememberSaveable(dubSources) { mutableStateOf<String?>(null) }
+                fun groupNameOf(source: DubbingSourceHandoff.Source): String =
+                    source.addonName?.takeIf { it.isNotBlank() } ?: otherLabel
+                // Every installed plugin gets a tab, even one that returned no streams yet;
+                // tapping such a tab runs a fresh search for this title (onSearchDubSources).
+                val allGroupNames = (dubPluginNames + dubSources.map { groupNameOf(it) }).distinct()
+                var selectedGroup by rememberSaveable(dubSources, dubPluginNames) {
+                    mutableStateOf<String?>(null)
+                }
                 val visibleSources = dubSources.withIndex().filter { (_, source) ->
-                    selectedGroup == null ||
-                        (source.addonName?.takeIf { it.isNotBlank() } ?: otherLabel) == selectedGroup
+                    selectedGroup == null || groupNameOf(source) == selectedGroup
                 }
 
                 Text(
@@ -852,17 +876,71 @@ private fun AudioControlsContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.White.copy(alpha = 0.7f)
                 )
+                if (dubStatusMessage != null && !isDubAttached) {
+                    Text(
+                        text = dubStatusMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.92f)
+                    )
+                }
                 if (isDubAttached) {
                     Text(
                         text = stringResource(R.string.audio_dub_active, formatAudioDelay(dubOffsetMs)),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.92f)
                     )
+                    if (dubStatusMessage != null) {
+                        Text(
+                            text = dubStatusMessage,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.92f)
+                        )
+                    }
                     if (dubAutoSyncMessage != null) {
                         Text(
                             text = dubAutoSyncMessage,
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.72f)
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        DubGroupChip(
+                            label = stringResource(
+                                if (isDubAutoSyncLoading) {
+                                    R.string.audio_dub_autosync_running
+                                } else {
+                                    R.string.audio_dub_autosync
+                                }
+                            ),
+                            isSelected = false,
+                            onClick = { if (!isDubAutoSyncLoading) onDubAutoSync() },
+                            focusRequester = null
+                        )
+                        DubGroupChip(
+                            label = stringResource(
+                                R.string.audio_dub_sync_mode_label,
+                                stringResource(
+                                    if (dubSyncMode == com.nuvio.tv.data.local.DubSyncMode.AUTO) {
+                                        R.string.titanium_sync_auto
+                                    } else {
+                                        R.string.titanium_sync_manual
+                                    }
+                                )
+                            ),
+                            isSelected = false,
+                            onClick = {
+                                onSetDubSyncMode(
+                                    if (dubSyncMode == com.nuvio.tv.data.local.DubSyncMode.AUTO) {
+                                        com.nuvio.tv.data.local.DubSyncMode.MANUAL
+                                    } else {
+                                        com.nuvio.tv.data.local.DubSyncMode.AUTO
+                                    }
+                                )
+                            },
+                            focusRequester = null
                         )
                     }
                     Row(
@@ -896,18 +974,6 @@ private fun AudioControlsContent(
                             focusRequester = null
                         )
                         DubGroupChip(
-                            label = stringResource(
-                                if (isDubAutoSyncLoading) {
-                                    R.string.audio_dub_autosync_running
-                                } else {
-                                    R.string.audio_dub_autosync
-                                }
-                            ),
-                            isSelected = false,
-                            onClick = { if (!isDubAutoSyncLoading) onDubAutoSync() },
-                            focusRequester = null
-                        )
-                        DubGroupChip(
                             label = stringResource(R.string.audio_dub_remove),
                             isSelected = false,
                             onClick = onStopExternalAudio,
@@ -915,7 +981,7 @@ private fun AudioControlsContent(
                         )
                     }
                 }
-                if (groups.size > 1) {
+                if (allGroupNames.size > 1) {
                     // Same shape as the stream screen's source tabs: one chip per plugin or
                     // addon, plus "All", so a long list is narrowed before it is scrolled.
                     Row(
@@ -930,11 +996,18 @@ private fun AudioControlsContent(
                             onClick = { selectedGroup = null },
                             focusRequester = dubFieldFocusRequester
                         )
-                        groups.forEach { (name, _) ->
+                        allGroupNames.forEach { name ->
                             DubGroupChip(
                                 label = name,
                                 isSelected = selectedGroup == name,
-                                onClick = { selectedGroup = name },
+                                onClick = {
+                                    selectedGroup = name
+                                    if (dubSources.none { groupNameOf(it) == name } &&
+                                        !isDubSourceSearchLoading
+                                    ) {
+                                        onSearchDubSources()
+                                    }
+                                },
                                 focusRequester = null
                             )
                         }
@@ -944,11 +1017,24 @@ private fun AudioControlsContent(
                     DubSourceCard(
                         source = source,
                         onClick = { onInspectDubSource(sourceIndex) },
-                        focusRequester = if (groups.size <= 1 && visibleIndex == 0) {
+                        focusRequester = if (allGroupNames.size <= 1 && visibleIndex == 0) {
                             dubFieldFocusRequester
                         } else {
                             null
                         }
+                    )
+                }
+                if (isDubSourceSearchLoading) {
+                    Text(
+                        text = stringResource(R.string.audio_dub_searching_sources),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.72f)
+                    )
+                } else if (selectedGroup != null && visibleSources.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.audio_dub_no_sources),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.72f)
                     )
                 }
             } else {
@@ -1048,7 +1134,11 @@ private fun AudioControlsContent(
                     modifier = Modifier.padding(top = NuvioTheme.spacing.xs)
                 )
                 dubRenditions.forEach { rendition ->
-                    DubRenditionCard(rendition = rendition, onClick = { onAddExternalAudio(rendition) })
+                    DubRenditionCard(
+                        rendition = rendition,
+                        isAttached = rendition.url == dubAttachedUrl,
+                        onClick = { onAddExternalAudio(rendition) }
+                    )
                 }
             }
         }
@@ -1059,14 +1149,20 @@ private fun AudioControlsContent(
 @Composable
 private fun DubRenditionCard(
     rendition: DubbingAudioRendition,
+    isAttached: Boolean = false,
     onClick: () -> Unit
 ) {
     val languageLabel = rendition.language?.let { languageCodeToName(it) }
+    val primaryTextColor = if (isAttached) NuvioTheme.colors.OnSecondary else Color.White
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.colors(
-            containerColor = NuvioTheme.colors.Secondary.copy(alpha = 0.18f),
+            containerColor = if (isAttached) {
+                NuvioTheme.colors.Secondary
+            } else {
+                NuvioTheme.colors.Secondary.copy(alpha = 0.18f)
+            },
             focusedContainerColor = NuvioTheme.colors.Secondary
         ),
         shape = CardDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md)),
@@ -1094,14 +1190,18 @@ private fun DubRenditionCard(
                     text = rendition.name ?: languageLabel
                         ?: stringResource(R.string.audio_dub_track_fallback),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White
+                    color = primaryTextColor
                 )
                 val qualityLabel = rendition.qualityLabel
                 if (qualityLabel != null) {
                     Text(
                         text = qualityLabel,
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.72f)
+                        color = if (isAttached) {
+                            NuvioTheme.colors.OnSecondary.copy(alpha = 0.82f)
+                        } else {
+                            Color.White.copy(alpha = 0.72f)
+                        }
                     )
                 }
             }

@@ -5,6 +5,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
+import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.Subtitle
 import com.nuvio.tv.ui.screens.player.autosync.AutoSyncSyncedSubtitle
 import kotlinx.coroutines.delay
@@ -497,6 +498,12 @@ internal fun PlayerRuntimeController.addExternalAudio(
             headers = headers,
         )
         dubRendition = rendition
+        _uiState.update {
+            it.copy(
+                dubSyncMode = settings?.dubSyncMode ?: com.nuvio.tv.data.local.DubSyncMode.MANUAL,
+                dubStatusMessage = null,
+            )
+        }
         val storedSync = DubSyncStore.load(context, dubStoreKey(rendition))
         if (storedSync != null) {
             dubShiftMs = storedSync.shiftMs.toDouble()
@@ -532,8 +539,7 @@ internal fun PlayerRuntimeController.addExternalAudio(
         Log.d(PlayerRuntimeController.TAG, "External audio attach url=$trimmedUrl resolved=$resolvedUrl")
         var attached = false
         if (!isUsingMpvEngine()) {
-            startExoDubbing(rendition, headers = headers, resolvedUrl = resolvedUrl)
-            attached = dubExoPlayer != null
+            attached = startExoDubbing(rendition, headers = headers, resolvedUrl = resolvedUrl)
         } else {
             val view = mpvView ?: return@launch
             if (mpvOriginalAudioId == null) {
@@ -555,11 +561,20 @@ internal fun PlayerRuntimeController.addExternalAudio(
             if (added) {
                 updateMpvAvailableTracks()
                 keepMpvPlayingIfNeeded(wasPlaying)
-                _uiState.update { it.copy(isDubAttached = true) }
+                _uiState.update { it.copy(isDubAttached = true, dubAttachedUrl = trimmedUrl) }
                 applyEffectiveAudioDelay()
             }
         }
-        _uiState.update { it.copy(dubRenditions = emptyList()) }
+        // Keep the rendition list: tapping the same track again re-attaches it (recovery path).
+        val statusLabel = title ?: language ?: context.getString(R.string.audio_dub_track_fallback)
+        _uiState.update {
+            it.copy(
+                dubStatusMessage = context.getString(
+                    if (attached) R.string.audio_dub_attached else R.string.audio_dub_attach_failed,
+                    statusLabel,
+                )
+            )
+        }
         if (attached && settings?.dubSyncMode == com.nuvio.tv.data.local.DubSyncMode.AUTO) {
             runDubAutoSync(rendition, resolvedUrl, fromAutoMode = true)
         }

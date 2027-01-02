@@ -63,6 +63,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -271,6 +272,18 @@ class PlayerRuntimeController(
             .ifEmpty { StreamSidecarSubtitles.forUrl(currentStreamUrl) }
         dubbingSources = DubbingSourceHandoff.forUrl(initialStreamUrl)
             .ifEmpty { DubbingSourceHandoff.forUrl(currentStreamUrl) }
+        scope.launch {
+            val names = runCatching { pluginManager.enabledScrapers.first().map { it.name } }
+                .getOrDefault(emptyList())
+            if (names.isNotEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        dubPluginNames = (names + dubbingSources.mapNotNull { source -> source.addonName })
+                            .distinct()
+                    )
+                }
+            }
+        }
     }
 
     /** URL opened from the reuse-last-link cache; it is refetched after a playback error even without a token. */
@@ -467,6 +480,7 @@ class PlayerRuntimeController(
     internal var dubShiftMs: Double = 0.0
     internal var dubScale: Double = 1.0
     internal var dubAutoSyncJob: Job? = null
+    internal var dubSourceSearchJob: Job? = null
     internal var dubRendition: DubbingAudioRendition? = null
     internal var dubResolvedUrl: String? = null
     internal var mpvDubOffsetMs: Int = 0

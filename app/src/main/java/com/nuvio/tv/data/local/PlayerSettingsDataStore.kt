@@ -354,7 +354,7 @@ data class PlayerSettings(
     val persistAudioAmplification: Boolean = false,
     val rememberAudioDelayPerDevice: Boolean = true,
     val dubSyncMode: DubSyncMode = DubSyncMode.MANUAL,
-    val dubPlayMode: DubPlayMode = DubPlayMode.DOWNLOAD,
+    val dubPlayMode: DubPlayMode = DubPlayMode.STREAM,
     val preferredAudioLanguage: String = AudioLanguageOption.DEVICE,
     val secondaryPreferredAudioLanguage: String? = null,
     val loadingOverlayEnabled: Boolean = true,
@@ -1107,8 +1107,8 @@ class PlayerSettingsDataStore @Inject constructor(
                     runCatching { DubSyncMode.valueOf(it) }.getOrDefault(DubSyncMode.MANUAL)
                 } ?: DubSyncMode.MANUAL,
                 dubPlayMode = prefs[dubPlayModeKey]?.let {
-                    runCatching { DubPlayMode.valueOf(it) }.getOrDefault(DubPlayMode.DOWNLOAD)
-                } ?: DubPlayMode.DOWNLOAD,
+                    runCatching { DubPlayMode.valueOf(it) }.getOrDefault(DubPlayMode.STREAM)
+                } ?: DubPlayMode.STREAM,
                 autoSwitchInternalPlayerOnError = prefs[autoSwitchInternalPlayerOnErrorKey] ?: false,
                 useLibass = prefs[useLibassKey] ?: true,
                 libassRenderType = prefs[libassRenderTypeKey]?.let {
